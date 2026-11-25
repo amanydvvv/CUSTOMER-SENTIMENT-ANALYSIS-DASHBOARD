@@ -75,12 +75,12 @@ def explain_text(text: str, model_dir: str, model_name: str = "balanced_logistic
             if diff > 0.8:
                 # Strong Positive
                 highlighted_parts.append(
-                    f'<span style="background:rgba(34,197,94,0.18);color:#22C55E;padding:2px 5px;border-radius:4px;font-weight:600;" title="Positive (+{diff:.2f})">{html.escape(tok)}</span>'
+                    f'<span style="background:#ECFDF5;color:#0B7250;border:1px solid #A7F3D0;padding:1px 5px;border-radius:4px;font-weight:600;" title="Positive (+{diff:.2f})">{html.escape(tok)}</span>'
                 )
             elif diff < -0.8:
                 # Strong Negative
                 highlighted_parts.append(
-                    f'<span style="background:rgba(239,68,68,0.18);color:#EF4444;padding:2px 5px;border-radius:4px;font-weight:600;" title="Negative ({diff:.2f})">{html.escape(tok)}</span>'
+                    f'<span style="background:#FFF1F2;color:#BE123C;border:1px solid #FECDD3;padding:1px 5px;border-radius:4px;font-weight:600;" title="Negative (-{abs(diff):.2f})">{html.escape(tok)}</span>'
                 )
             else:
                 highlighted_parts.append(html.escape(tok))

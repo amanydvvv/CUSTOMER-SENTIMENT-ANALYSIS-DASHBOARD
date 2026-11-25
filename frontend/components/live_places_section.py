@@ -2,17 +2,32 @@
 live_places_section.py
 ──────────────────────
 Verified venue customer feedback analysis component.
-Provides preloaded offline fixtures for instant store-level review intelligence
-with zero external API dependency or key configuration friction.
+Provides preloaded offline fixtures harmonized with the Alabaster & Editorial Cobalt palette.
 """
 
 import streamlit as st
 import pandas as pd
 from frontend.components.sentiment_pulse import render_sentiment_pulse
-from frontend.components.pain_point_section import render_pain_point_section
+from frontend.components.pain_point_section import render_pain_point_section, analyze_negative_aspects
 from frontend.components.mismatch_section import render_mismatch_section
 from frontend.components.review_feed import render_review_feed
-from frontend.ui_utils import render_html
+from frontend.components.vibe_meter import render_purchase_meter, render_aspect_donut
+from frontend.ui_utils import render_html, render_chart_card_header
+from frontend.theme import (
+    BG_CARD,
+    BORDER_SUBTLE,
+    CARD_SHADOW,
+    TEXT_PRIMARY,
+    TEXT_SECONDARY,
+    TEXT_MUTED,
+    ACCENT_DATA,
+    ACCENT_DATA_SOFT,
+    ACCENT_DATA_BORDER,
+    SEMANTIC_POS,
+    SEMANTIC_NEU,
+    SEMANTIC_NEU_SOFT,
+    SEMANTIC_NEU_BORDER,
+)
 
 DEMO_PLACES = {
     "Sephora Flagship": {
@@ -218,38 +233,35 @@ def _get_fixture_analysis(venue_key: str) -> dict:
 
 
 def render_live_places_section():
-    render_html("""
-    <div style="background:#111317;border:1px solid rgba(255,255,255,0.07);border-radius:8px;padding:20px;margin-bottom:20px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+    render_html(f"""
+    <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};box-shadow:{CARD_SHADOW};border-radius:12px;padding:18px 20px;margin-bottom:14px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
             <div style="display:flex;align-items:center;gap:10px;">
-                <span style="background:rgba(16,185,129,0.1);color:#10b981;border:1px solid rgba(255,255,255,0.07);padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;letter-spacing:0.04em;">
-                    OFFLINE VERIFIED FIXTURES
+                <span style="background:{ACCENT_DATA_SOFT};color:{ACCENT_DATA};border:1px solid {ACCENT_DATA_BORDER};padding:3px 9px;border-radius:6px;font-size:11px;font-weight:600;">
+                    Verified fixtures
                 </span>
-                <h3 style="font-size:16px;font-weight:600;color:#ffffff;margin:0;letter-spacing:-0.01em;">
-                    Store-Level Customer Feedback Intelligence
+                <h3 style="font-size:16px;font-weight:700;color:{TEXT_PRIMARY};margin:0;letter-spacing:-0.015em;">
+                    Store-level customer feedback intelligence
                 </h3>
             </div>
-            <span style="color:#6b7280;font-size:12px;">
-                Zero-friction local execution · No external API key required
+            <span style="color:{TEXT_MUTED};font-size:12px;">
+                Zero-friction local execution
             </span>
         </div>
-        <p style="color:#9ca3af;font-size:13px;margin:0;line-height:1.5;">
-            Evaluate real store feedback analyzed through the trained ML sentiment and aspect extraction pipeline.
+        <p style="color:{TEXT_SECONDARY};font-size:13px;margin:0;line-height:1.5;">
+            Evaluate curated store feedback analyzed through the trained sentiment and aspect extraction pipeline.
         </p>
     </div>
     """)
 
     venue_options = ["Sephora Flagship", "Artisan Coffee Roasters", "Premium Skincare Hub"]
     selected_venue = st.segmented_control(
-        "Select Verified Venue",
+        "Select verified venue",
         options=venue_options,
         default="Sephora Flagship",
         key="places_venue_segmented_control",
-        label_visibility="collapsed"
-    )
-
-    if not selected_venue:
-        selected_venue = "Sephora Flagship"
+        label_visibility="collapsed",
+    ) or "Sephora Flagship"
 
     analysis = _get_fixture_analysis(selected_venue)
     place_info = analysis["place_info"]
@@ -257,21 +269,21 @@ def render_live_places_section():
     reviews_raw = analysis["reviews"]
 
     render_html(f"""
-    <div style="background:#111317;border:1px solid rgba(255,255,255,0.07);border-radius:8px;padding:20px;margin:16px 0;">
+    <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};box-shadow:{CARD_SHADOW};border-radius:12px;padding:18px 20px;margin:12px 0;">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;">
             <div>
-                <span style="color:#10b981;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">
-                    Verified Venue
+                <span style="color:{SEMANTIC_POS};font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">
+                    Verified store venue
                 </span>
-                <h2 style="font-size:20px;font-weight:700;color:#ffffff;margin:4px 0 6px;">{place_info.get('name')}</h2>
-                <p style="color:#9ca3af;font-size:13px;margin:0;">{place_info.get('address')}</p>
+                <h2 style="font-size:19px;font-weight:700;color:{TEXT_PRIMARY};margin:4px 0 4px;">{place_info.get('name')}</h2>
+                <p style="color:{TEXT_MUTED};font-size:13px;margin:0;">{place_info.get('address')}</p>
             </div>
-            <div style="text-align:right;">
-                <div style="font-size:24px;font-weight:700;color:#f59e0b;">
-                    {place_info.get('overall_rating', 'N/A')} <span style="font-size:16px;">★</span>
+            <div style="text-align:right;background:{SEMANTIC_NEU_SOFT};border:1px solid {SEMANTIC_NEU_BORDER};border-radius:8px;padding:10px 16px;">
+                <div style="font-size:22px;font-weight:700;color:{SEMANTIC_NEU};font-variant-numeric:tabular-nums;">
+                    {place_info.get('overall_rating', 'N/A')} <span style="font-size:15px;">★</span>
                 </div>
-                <div style="font-size:11px;color:#6b7280;">
-                    {place_info.get('user_rating_count', 0):,} Ratings
+                <div style="font-size:11px;color:{TEXT_SECONDARY};font-weight:600;font-variant-numeric:tabular-nums;">
+                    {place_info.get('user_rating_count', 0):,} ratings
                 </div>
             </div>
         </div>
@@ -279,47 +291,39 @@ def render_live_places_section():
     """)
 
     df_live = pd.DataFrame(reviews_raw)
+    neg_live = df_live[df_live["sentiment"] == "negative"]
+    venue_summary, _, _ = analyze_negative_aspects(neg_live)
 
+    col_vm, col_va = st.columns(2, gap="medium")
+    with col_vm:
+        with st.container(border=True, height="stretch", key="chart_card_place_vibe"):
+            render_chart_card_header(
+                title="Store purchase confidence",
+                subtitle="Venue-level consumer verdict gauge",
+            )
+            render_purchase_meter(
+                score_pct=pulse_data.get("positive_pct", 0.0),
+                total_reviews=len(df_live),
+                positive_count=pulse_data.get("positive_count", 0),
+                height=220,
+                show_pills=True,
+            )
+    with col_va:
+        with st.container(border=True, height="stretch", key="chart_card_place_aspect"):
+            v_aspect_data = {r["aspect"]: round(r["share_pct"], 1) for r in venue_summary[:6]} if venue_summary else {"Product Quality": 100.0}
+            v_dom = venue_summary[0]["aspect"] if venue_summary else "Product Quality"
+            v_pct = round(venue_summary[0]["share_pct"], 1) if venue_summary else 100.0
+            render_chart_card_header(
+                title="Store aspect breakdown",
+                subtitle="Primary friction themes reported at store level",
+            )
+            render_aspect_donut(aspect_data=v_aspect_data, dominant_aspect=v_dom, dominant_pct=v_pct, height=265)
+
+    st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
     render_sentiment_pulse(df_live)
-
-    col1, col2, col3, col4 = st.columns(4)
-    with col1:
-        st.markdown(f"""
-        <div style="background:#111317;border:1px solid rgba(255,255,255,0.07);border-radius:8px;padding:16px 20px;">
-            <div style="font-size:11px;font-weight:600;color:#9ca3af;text-transform:uppercase;letter-spacing:0.05em;">REVIEWS ANALYZED</div>
-            <div style="font-size:28px;font-weight:700;color:#ffffff;margin:4px 0 2px;">{len(df_live):,}</div>
-            <div style="font-size:10px;color:#6b7280;">Verified fixture records</div>
-        </div>
-        """, unsafe_allow_html=True)
-    with col2:
-        st.markdown(f"""
-        <div style="background:#111317;border:1px solid rgba(255,255,255,0.07);border-radius:8px;padding:16px 20px;">
-            <div style="font-size:11px;font-weight:600;color:#9ca3af;text-transform:uppercase;letter-spacing:0.05em;">POSITIVE RATIO</div>
-            <div style="font-size:28px;font-weight:700;color:#10b981;margin:4px 0 2px;">{pulse_data.get('positive_pct', 0.0):.1f}%</div>
-            <div style="font-size:10px;color:#6b7280;">{pulse_data.get('positive_count', 0)} positive reviews</div>
-        </div>
-        """, unsafe_allow_html=True)
-    with col3:
-        st.markdown(f"""
-        <div style="background:#111317;border:1px solid rgba(255,255,255,0.07);border-radius:8px;padding:16px 20px;">
-            <div style="font-size:11px;font-weight:600;color:#9ca3af;text-transform:uppercase;letter-spacing:0.05em;">NEGATIVE RATIO</div>
-            <div style="font-size:28px;font-weight:700;color:#ef4444;margin:4px 0 2px;">{pulse_data.get('negative_pct', 0.0):.1f}%</div>
-            <div style="font-size:10px;color:#6b7280;">{pulse_data.get('negative_count', 0)} negative reviews</div>
-        </div>
-        """, unsafe_allow_html=True)
-    with col4:
-        st.markdown(f"""
-        <div style="background:#111317;border:1px solid rgba(255,255,255,0.07);border-radius:8px;padding:16px 20px;">
-            <div style="font-size:11px;font-weight:600;color:#9ca3af;text-transform:uppercase;letter-spacing:0.05em;">MISMATCH CASES</div>
-            <div style="font-size:28px;font-weight:700;color:#f59e0b;margin:4px 0 2px;">{pulse_data.get('mismatch_count', 0)}</div>
-            <div style="font-size:10px;color:#6b7280;">{pulse_data.get('mismatch_pct', 0.0):.1f}% rating divergence</div>
-        </div>
-        """, unsafe_allow_html=True)
-
-    st.markdown("<div style='height:16px;'></div>", unsafe_allow_html=True)
-
-    render_pain_point_section(df_live)
-    st.markdown("<div style='height:16px;'></div>", unsafe_allow_html=True)
+    st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
+    render_pain_point_section(df_live, show_issue_chart=False)
+    st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
     render_mismatch_section(df_live)
-    st.markdown("<div style='height:16px;'></div>", unsafe_allow_html=True)
+    st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
     render_review_feed(df_live, key_prefix="live_places_feed")

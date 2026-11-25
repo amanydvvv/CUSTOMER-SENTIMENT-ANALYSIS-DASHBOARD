@@ -22,16 +22,16 @@ loaded_models = {
 
 
 def _predict_single(text: str, model_name: str):
-    """Internal helper to clean text, vectorize, and run inference with valid confidence."""
+    """Internal helper to clean text, vectorize, and run inference with valid confidence & class probabilities."""
     cleaned = clean_text(text)
     if not cleaned.strip():
-        return "neutral", None, cleaned
+        return "neutral", None, None, cleaned
 
     if model_name.lower() == "distilbert":
         try:
             from app.ml.distilbert_model import predict_distilbert
-            pred, conf, _ = predict_distilbert(text)
-            return pred, conf, cleaned
+            pred, conf, all_scores = predict_distilbert(text)
+            return pred, conf, all_scores, cleaned
         except Exception:
             # Fallback to balanced logistic regression if DistilBERT is not downloaded/available
             model_name = "balanced_logistic_regression"
@@ -42,12 +42,15 @@ def _predict_single(text: str, model_name: str):
     pred = model.predict(features)[0]
 
     conf = None
+    proba_dict = None
     # Calculate genuine probability only when supported by the model
     if hasattr(model, 'predict_proba'):
-        conf = round(float(max(model.predict_proba(features)[0])), 4)
-    # LinearSVC does not provide calibrated probabilities; leave conf as None
+        probs = model.predict_proba(features)[0]
+        proba_dict = {str(cls).lower(): round(float(p), 4) for cls, p in zip(model.classes_, probs)}
+        conf = round(float(max(probs)), 4)
+    # LinearSVC does not provide calibrated probabilities; leave conf and proba_dict as None
 
-    return pred, conf, cleaned
+    return pred, conf, proba_dict, cleaned
 
 
 @router.post("/", response_model=PredictionResponse)
@@ -59,10 +62,10 @@ def predict_sentiment(review_req: ReviewCreate, db: Session = Depends(get_db)):
     if model_to_use not in loaded_models and model_to_use.lower() != "distilbert":
         model_to_use = 'balanced_logistic_regression'
 
-    pred, conf, cleaned = _predict_single(review_req.text, model_to_use)
+    pred, conf, proba_dict, cleaned = _predict_single(review_req.text, model_to_use)
 
     db_review = crud.create_review(db, text=review_req.text, product=review_req.product)
-    db_pred = crud.create_prediction(
+    crud.create_prediction(
         db,
         review_id=db_review.id,
         sentiment=pred,
@@ -74,6 +77,7 @@ def predict_sentiment(review_req: ReviewCreate, db: Session = Depends(get_db)):
         "review_id": db_review.id,
         "sentiment": pred,
         "confidence": conf,
+        "class_probabilities": proba_dict,
         "model_used": model_to_use,
         "clean_text": cleaned
     }
@@ -100,7 +104,7 @@ def predict_sentiment_batch(batch_req: BatchPredictRequest, db: Session = Depend
             })
             continue
 
-        pred, conf, cleaned = _predict_single(text, model_to_use)
+        pred, conf, _, _ = _predict_single(text, model_to_use)
 
         db_review = crud.create_review(db, text=text, product=batch_req.product)
         crud.create_prediction(

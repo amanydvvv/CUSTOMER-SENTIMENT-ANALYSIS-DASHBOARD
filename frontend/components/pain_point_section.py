@@ -1,26 +1,41 @@
 """
 pain_point_section.py
 ─────────────────────
-Customer Pain-Point Analytics & Top Concerns component.
-Transforms negative reviews into:
-Aspect → Detected Issue → Priority → Recommended Action
+Customer Pain-Point Analytics component.
+Maps negative reviews into Specific Root-Cause Issues and Action Intelligence Cards.
 """
 
 import streamlit as st
 import pandas as pd
-import plotly.express as px
-from frontend.ui_utils import render_html
+import plotly.graph_objects as go
+from frontend.ui_utils import render_html, render_chart_card_header, render_section_heading
 from frontend.components.aspect_analyzer import extract_aspects_and_issues
+from frontend.theme import (
+    BG_CARD,
+    BG_SOFT_FILL,
+    BORDER_SUBTLE,
+    GRID_LINE,
+    CARD_SHADOW,
+    TEXT_PRIMARY,
+    TEXT_SECONDARY,
+    TEXT_MUTED,
+    SEMANTIC_NEG,
+    SEMANTIC_NEG_SOFT,
+    SEMANTIC_NEG_BORDER,
+    NEGATIVE_SEVERITY_SCALE,
+    priority_style,
+)
 
 
+@st.cache_data(show_spinner=False)
 def analyze_negative_aspects(neg_reviews: pd.DataFrame):
     """
-    Extracts aspects, issues, and priorities across negative reviews.
-    Returns aggregated aspect data and specific issue breakdowns.
+    Extract aspects, granular root-cause issues, and priorities across negative reviews.
+    Returns (aspect_summary, issue_breakdown, high_priority_count).
     """
     total_neg = len(neg_reviews)
     if total_neg == 0:
-        return [], {}, 0
+        return [], [], 0
 
     sample_neg = neg_reviews if total_neg <= 2500 else neg_reviews.sample(2500, random_state=42)
     sample_size = len(sample_neg)
@@ -28,21 +43,25 @@ def analyze_negative_aspects(neg_reviews: pd.DataFrame):
     aspect_counts = {}
     aspect_issues = {}
     aspect_actions = {}
+    issue_totals = {}
     high_priority_count = 0
 
     for _, row in sample_neg.iterrows():
-        intel = extract_aspects_and_issues(str(row["text"]), sentiment="negative", rating=float(row.get("rating", 1.0)))
+        intel = extract_aspects_and_issues(
+            str(row["text"]),
+            sentiment="negative",
+            rating=float(row.get("rating", 1.0)),
+        )
         p_aspect = intel["primary_aspect"]
         issue = intel["issue"]
         priority = intel["priority"]
         action = intel["suggested_action"]
 
         aspect_counts[p_aspect] = aspect_counts.get(p_aspect, 0) + 1
-
-        if p_aspect not in aspect_issues:
-            aspect_issues[p_aspect] = {}
+        aspect_issues.setdefault(p_aspect, {})
         if issue != "General Feedback":
             aspect_issues[p_aspect][issue] = aspect_issues[p_aspect].get(issue, 0) + 1
+            issue_totals[issue] = (issue_totals.get(issue, (0, p_aspect))[0] + 1, p_aspect)
 
         if p_aspect not in aspect_actions:
             aspect_actions[p_aspect] = action
@@ -59,7 +78,10 @@ def analyze_negative_aspects(neg_reviews: pd.DataFrame):
         if aspect in aspect_issues and aspect_issues[aspect]:
             top_issue = max(aspect_issues[aspect].items(), key=lambda x: x[1])[0]
 
-        if share_pct >= 20 or aspect in ["Product Quality", "Delivery"] and any(term in top_issue.lower() for term in ["reaction", "delay", "broken"]):
+        if share_pct >= 20 or (
+            aspect in ["Product Quality", "Delivery"]
+            and any(term in top_issue.lower() for term in ["reaction", "delay", "broken"])
+        ):
             pri = "HIGH"
         elif share_pct >= 10:
             pri = "MEDIUM"
@@ -72,164 +94,120 @@ def analyze_negative_aspects(neg_reviews: pd.DataFrame):
             "share_pct": share_pct,
             "issue": top_issue,
             "priority": pri,
-            "action": aspect_actions.get(aspect, "Review customer feedback and audit quality standards.")
+            "action": aspect_actions.get(aspect, "Review customer feedback and audit quality standards."),
         })
 
-    return aspect_summary, aspect_issues, high_priority_count
+    issue_breakdown = [
+        {
+            "issue": iss,
+            "aspect": asp,
+            "count": int(round(total_neg * (cnt / sample_size))),
+            "share_pct": (cnt / sample_size) * 100,
+        }
+        for iss, (cnt, asp) in sorted(issue_totals.items(), key=lambda x: x[1][0], reverse=True)[:7]
+    ]
+
+    return aspect_summary, issue_breakdown, high_priority_count
 
 
-def render_pain_point_section(df: pd.DataFrame):
-    """
-    Renders Top Customer Concerns, Pain-Point Intelligence cards, and Areas to Investigate.
-    """
+def render_pain_point_section(df: pd.DataFrame, show_issue_chart: bool = True, key_prefix: str = "overview"):
+    """Render Granular Root-Cause Issues chart inside a unified card and Action Intelligence cards."""
     neg_reviews = df[df["sentiment"] == "negative"]
     total_neg = len(neg_reviews)
 
     if total_neg == 0:
-        render_html("""
-        <div style="background:#111317;border:1px solid rgba(255,255,255,0.07);border-radius:8px;padding:20px;">
-            <div style="font-size:11px;font-weight:600;color:#9ca3af;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px;">
-                PAIN-POINT INTELLIGENCE
+        render_html(f"""
+        <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};border-radius:12px;padding:18px 20px;box-shadow:{CARD_SHADOW};">
+            <div style="font-size:13.5px;font-weight:600;color:{TEXT_PRIMARY};margin-bottom:4px;">
+                Pain-point intelligence
             </div>
-            <div style="color:#10b981;font-size:13px;">No negative customer complaints detected in the active filter selection.</div>
+            <div style="color:{TEXT_SECONDARY};font-size:13px;">No negative customer complaints detected in the active selection.</div>
         </div>
         """)
         return
 
-    aspect_summary, aspect_issues, high_pri_cnt = analyze_negative_aspects(neg_reviews)
-
+    aspect_summary, issue_breakdown, _ = analyze_negative_aspects(neg_reviews)
     if not aspect_summary:
         st.info("No pain points extracted.")
         return
 
-    # ── 1. TOP CUSTOMER CONCERNS (Ranked Visualization) ─────────────────────────
-    render_html("""
-    <div style="background:#111317;border:1px solid rgba(255,255,255,0.07);border-radius:8px;padding:20px;margin-bottom:16px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <span style="font-size:11px;font-weight:600;color:#9ca3af;text-transform:uppercase;letter-spacing:0.05em;">
-                TOP CUSTOMER CONCERNS
-            </span>
-            <span style="font-size:11px;color:#6b7280;">
-                Where negative feedback is concentrated
-            </span>
-        </div>
-        <div style="font-size:13px;color:#d1d5db;margin-bottom:12px;">
-            Relative share and volume of complaints across key customer experience dimensions
-        </div>
-    </div>
-    """)
+    if show_issue_chart and issue_breakdown:
+        with st.container(border=True, key=f"chart_card_pain_issues_{key_prefix}"):
+            render_chart_card_header(
+                title="Top detected root-cause issues",
+                subtitle="Granular failure modes extracted from negative review text",
+                right_badge="Complaint signals",
+            )
 
-    df_chart = pd.DataFrame(aspect_summary)
+            df_iss = pd.DataFrame(issue_breakdown)
+            bar_colors = [
+                NEGATIVE_SEVERITY_SCALE[min(idx, len(NEGATIVE_SEVERITY_SCALE) - 1)]
+                for idx in range(len(df_iss))
+            ]
+            fig = go.Figure(
+                data=[
+                    go.Bar(
+                        x=df_iss["share_pct"],
+                        y=df_iss["issue"],
+                        orientation="h",
+                        marker_color=bar_colors,
+                        text=[f"{r['count']:,} ({r['share_pct']:.1f}%)" for _, r in df_iss.iterrows()],
+                        textposition="outside",
+                        textfont=dict(color=TEXT_PRIMARY, size=11),
+                        customdata=df_iss["aspect"],
+                        hovertemplate="<b>%{y}</b><br>Aspect: %{customdata}<br>Share: %{x:.1f}%<extra></extra>",
+                    )
+                ]
+            )
+            fig.update_layout(
+                showlegend=False,
+                height=max(185, len(issue_breakdown) * 38),
+                margin=dict(l=10, r=60, t=10, b=8),
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                yaxis=dict(autorange="reversed", tickfont=dict(color=TEXT_PRIMARY, size=11), title=""),
+                xaxis=dict(
+                    showgrid=True,
+                    gridcolor=GRID_LINE,
+                    tickfont=dict(color=TEXT_MUTED, size=10),
+                    range=[0, max(df_iss["share_pct"].max() * 1.35, 10)],
+                    title=dict(text="% of Negative Feedback", font=dict(color=TEXT_MUTED, size=10.5)),
+                ),
+            )
+            st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
 
-    fig = px.bar(
-        df_chart,
-        x="share_pct",
-        y="aspect",
-        orientation="h",
-        text=df_chart.apply(lambda r: f"{r['count']:,} reviews ({r['share_pct']:.1f}%)", axis=1),
-        color="share_pct",
-        color_continuous_scale=[[0, "#3b82f6"], [0.5, "#f59e0b"], [1, "#ef4444"]],
+    render_section_heading(
+        title="Aspect remediation & action priority",
+        subtitle="Operational interventions prioritized by complaint concentration and severity",
+        right_badge=f"{total_neg:,} negative reviews",
+        badge_color=SEMANTIC_NEG,
+        badge_bg=SEMANTIC_NEG_SOFT,
+        badge_border=SEMANTIC_NEG_BORDER,
     )
-    fig.update_traces(
-        textposition="outside",
-        textfont=dict(color="#ffffff", size=11),
-        marker=dict(line=dict(width=0))
-    )
-    fig.update_layout(
-        height=max(180, len(aspect_summary) * 38),
-        margin=dict(l=10, r=10, t=25, b=10),
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(0,0,0,0)",
-        coloraxis_showscale=False,
-        yaxis=dict(autorange="reversed", tickfont=dict(color="#ffffff", size=11), title=""),
-        xaxis=dict(showgrid=True, gridcolor="#1e2533", tickfont=dict(color="#9ca3af", size=10), range=[0, max(df_chart['share_pct'].max() * 1.35, 10)], title="% of Negative Feedback")
-    )
-    st.plotly_chart(fig, width='stretch', config={"displayModeBar": False})
-
-    # ── 2. PAIN-POINT INTELLIGENCE (Aspect Detail Breakdown) ─────────────────────
-    render_html(f"""
-    <div style="background:#111317;border:1px solid rgba(255,255,255,0.07);border-radius:8px;padding:20px;margin-bottom:16px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <span style="font-size:11px;font-weight:600;color:#9ca3af;text-transform:uppercase;letter-spacing:0.05em;">
-                PAIN-POINT INTELLIGENCE
-            </span>
-            <span style="font-size:11px;color:#ef4444;background:rgba(239,68,68,0.12);padding:2px 8px;border-radius:4px;border:1px solid rgba(239,68,68,0.3);font-weight:600;">
-                {total_neg:,} Negative Reviews
-            </span>
-        </div>
-        <div style="font-size:13px;color:#d1d5db;margin-bottom:14px;">
-            Empirical breakdown of customer complaint themes, severity priority, and suggested business interventions
-        </div>
-    </div>
-    """)
 
     top_aspects = aspect_summary[:4]
-    cols = st.columns(2)
-
+    cols = st.columns(2, gap="medium")
     for i, item in enumerate(top_aspects):
-        pri_col = {"HIGH": "#ef4444", "MEDIUM": "#f59e0b", "LOW": "#10b981"}.get(item["priority"], "#9ca3af")
-        pri_bg = {"HIGH": "rgba(239,68,68,0.12)", "MEDIUM": "rgba(245,158,11,0.12)", "LOW": "rgba(16,185,129,0.12)"}.get(item["priority"], "#181b21")
-        pri_bdr = {"HIGH": "rgba(239,68,68,0.3)", "MEDIUM": "rgba(245,158,11,0.3)", "LOW": "rgba(16,185,129,0.3)"}.get(item["priority"], "rgba(255,255,255,0.07)")
+        pri_col, pri_bg, pri_bdr = priority_style(item["priority"])
 
         with cols[i % 2]:
             render_html(f"""
-            <div style="background:#111317;border:1px solid rgba(255,255,255,0.07);border-radius:8px;padding:16px;margin-bottom:12px;">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                    <span style="font-size:13px;font-weight:600;color:#ffffff;text-transform:uppercase;letter-spacing:0.02em;">
+            <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};border-radius:12px;padding:16px 18px;margin-bottom:10px;box-shadow:{CARD_SHADOW};">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                    <span style="font-size:14px;font-weight:600;color:{TEXT_PRIMARY};letter-spacing:-0.01em;">
                         {item['aspect']}
                     </span>
-                    <span style="background:{pri_bg};color:{pri_col};border:1px solid {pri_bdr};padding:2px 8px;border-radius:4px;font-size:10px;font-weight:700;">
-                        {item['priority']} PRIORITY
+                    <span style="background:{pri_bg};color:{pri_col};border:1px solid {pri_bdr};padding:2px 8px;border-radius:5px;font-size:10.5px;font-weight:600;">
+                        {item['priority'].capitalize()} priority
                     </span>
                 </div>
-                <div style="display:flex;gap:12px;font-size:12px;color:#9ca3af;margin-bottom:8px;">
-                    <span><b>Volume:</b> <span style="color:#ffffff;">{item['count']:,} reviews</span></span>
-                    <span><b>Share:</b> <span style="color:#ef4444;">{item['share_pct']:.1f}%</span></span>
+                <div style="display:flex;gap:14px;font-size:12px;color:{TEXT_MUTED};margin-bottom:10px;flex-wrap:wrap;font-variant-numeric:tabular-nums;">
+                    <span><b>Volume:</b> <span style="color:{TEXT_PRIMARY};">{item['count']:,}</span></span>
+                    <span><b>Share:</b> <span style="color:{pri_col};font-weight:600;">{item['share_pct']:.1f}%</span></span>
+                    <span><b>Issue:</b> <span style="color:{TEXT_SECONDARY};">{item['issue']}</span></span>
                 </div>
-                <div style="font-size:12px;color:#d1d5db;margin-bottom:8px;">
-                    <b style="color:#9ca3af;">Detected Issue:</b> {item['issue']}
-                </div>
-                <div style="background:#181b21;border-left:3px solid #10b981;padding:8px 10px;border-radius:0 4px 4px 0;font-size:11px;color:#9ca3af;">
-                    <b style="color:#ffffff;">Suggested Action:</b> {item['action']}
+                <div style="background:{BG_SOFT_FILL};box-shadow:inset 2.5px 0 0 0 {pri_col};padding:9px 12px;border-radius:6px;font-size:12px;color:{TEXT_SECONDARY};line-height:1.45;">
+                    <b style="color:{TEXT_PRIMARY};">Recommended action:</b> {item['action']}
                 </div>
             </div>
             """)
-
-    # ── 3. AREAS TO INVESTIGATE (Action Priority List) ───────────────────────────
-    top_3 = aspect_summary[:3]
-    investigate_header = """
-    <div style="background:#111317;border:1px solid rgba(255,255,255,0.07);border-radius:8px;padding:20px;margin-bottom:16px;">
-        <div style="font-size:11px;font-weight:600;color:#9ca3af;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px;">
-            AREAS TO INVESTIGATE — RECOMMENDED NEXT STEPS
-        </div>
-        <div style="font-size:13px;color:#d1d5db;margin-bottom:12px;">
-            Key dimensions accounting for the highest concentrations of negative feedback:
-        </div>
-    """
-    render_html(investigate_header)
-
-    for rank, item in enumerate(top_3, 1):
-        item_html = f"""
-        <div style="display:flex;align-items:flex-start;gap:12px;background:#181b21;border:1px solid rgba(255,255,255,0.07);border-radius:6px;padding:12px 14px;margin-bottom:8px;">
-            <div style="background:rgba(255,255,255,0.08);color:#ffffff;border:1px solid rgba(255,255,255,0.15);font-weight:700;font-size:11px;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:2px;">
-                {rank}
-            </div>
-            <div style="flex-grow:1;">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;">
-                    <b style="color:#ffffff;font-size:13px;">{item['aspect']}</b>
-                    <span style="color:#ef4444;font-size:11px;font-weight:600;">{item['count']:,} negative reviews ({item['share_pct']:.1f}%)</span>
-                </div>
-                <div style="color:#9ca3af;font-size:12px;line-height:1.4;">
-                    <b>Focus:</b> {item['issue']} — <i>{item['action']}</i>
-                </div>
-            </div>
-        </div>
-        """
-        render_html(item_html)
-
-    render_html("""
-        <div style="font-size:11px;color:#6b7280;margin-top:8px;">
-            Prioritizing remediation in these top areas addresses the majority of customer friction identified in this review set.
-        </div>
-    </div>
-    """)

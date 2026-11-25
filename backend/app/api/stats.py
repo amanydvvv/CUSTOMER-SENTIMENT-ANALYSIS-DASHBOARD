@@ -92,15 +92,6 @@ def get_product_stats(db: Session = Depends(get_db)):
     return res
 
 
-@router.get("/keywords/{sentiment}")
-def get_keywords_by_sentiment(sentiment: str, top_k: int = Query(default=20)):
-    keywords_dict = extract_keywords(MODELS_DIR, top_n=top_k)
-    s_clean = sentiment.lower().strip()
-    words = keywords_dict.get(s_clean, [])
-    # Return formatted list of dicts for frontend compatibility
-    return [{"word": w, "score": 1.0} for w in words]
-
-
 @router.get("/keywords/keybert")
 def get_keybert_keywords(
     sentiment: Optional[str] = Query(default=None),
@@ -142,4 +133,13 @@ def get_keybert_keywords(
         return {"status": "ok", "sentiment": sentiment or "all", "keywords": kws}
     except Exception as e:
         return {"status": "error", "message": str(e), "keywords": []}
+
+
+@router.get("/keywords/{sentiment}")
+def get_keywords_by_sentiment(sentiment: str, top_k: int = Query(default=20)):
+    keywords_dict = extract_keywords(MODELS_DIR, top_n=top_k)
+    s_clean = sentiment.lower().strip()
+    words = keywords_dict.get(s_clean, [])
+    # Return formatted list of dicts for frontend compatibility
+    return [{"word": w, "score": 1.0} for w in words]
 

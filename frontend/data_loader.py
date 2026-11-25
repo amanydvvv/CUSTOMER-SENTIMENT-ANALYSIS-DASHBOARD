@@ -1,15 +1,49 @@
 """
 data_loader.py
 ──────────────
-High-performance cached data loader for the processed Amazon Reviews dataset.
+High-performance cached data and metadata loaders for the processed Amazon Reviews dataset.
 """
 
+import json
 import os
 import pandas as pd
 import streamlit as st
-from datetime import datetime
 
-DATA_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "backend", "data", "processed", "amazon_all_beauty_reviews.csv")
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA_PATH = os.path.join(BASE_DIR, "backend", "data", "processed", "amazon_all_beauty_reviews.csv")
+DATASET_INFO_PATH = os.path.join(BASE_DIR, "backend", "data", "processed", "dataset_info.json")
+EVAL_RESULTS_PATH = os.path.join(BASE_DIR, "backend", "models", "evaluation_results.json")
+
+
+@st.cache_data(show_spinner=False)
+def load_dataset_metadata() -> dict:
+    """Load corpus summary counts and class distribution from dataset_info.json."""
+    if os.path.exists(DATASET_INFO_PATH):
+        try:
+            with open(DATASET_INFO_PATH, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            pass
+    return {
+        "final_usable_rows": 85663,
+        "class_distribution": {
+            "positive": {"count": 60474, "percentage": 70.6},
+            "neutral": {"count": 7022, "percentage": 8.2},
+            "negative": {"count": 18167, "percentage": 21.21},
+        },
+    }
+
+
+@st.cache_data(show_spinner=False)
+def load_eval_results() -> list:
+    """Load held-out model benchmark results from evaluation_results.json."""
+    if os.path.exists(EVAL_RESULTS_PATH):
+        try:
+            with open(EVAL_RESULTS_PATH, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            pass
+    return []
 
 
 @st.cache_data(show_spinner=False)
@@ -43,7 +77,6 @@ def load_historical_dataset(sample_limit: int = None) -> pd.DataFrame:
 
     df = pd.read_csv(DATA_PATH, **read_kwargs)
 
-    # Fill NaNs
     df["text"] = df["text"].fillna("")
     df["title"] = df["title"].fillna("")
     df["rating"] = pd.to_numeric(df["rating"], errors="coerce").fillna(5.0)
@@ -71,7 +104,7 @@ def filter_dataset(
         filtered = filtered[filtered["product"].isin(selected_products)]
 
     if selected_ratings and "All" not in selected_ratings:
-        numeric_ratings = [float(r) for r in selected_ratings if str(r).replace('.', '', 1).isdigit()]
+        numeric_ratings = [float(r) for r in selected_ratings if str(r).replace(".", "", 1).isdigit()]
         if numeric_ratings:
             filtered = filtered[filtered["rating"].isin(numeric_ratings)]
 

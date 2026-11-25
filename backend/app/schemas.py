@@ -17,6 +17,7 @@ class PredictionResponse(BaseModel):
     review_id: Optional[int] = None
     sentiment: str
     confidence: Optional[float] = None
+    class_probabilities: Optional[Dict[str, float]] = None
     model_used: str
     clean_text: Optional[str] = None
 

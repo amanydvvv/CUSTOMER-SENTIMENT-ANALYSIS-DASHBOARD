@@ -2,20 +2,128 @@
 sentiment_pulse.py
 ──────────────────
 Customer Sentiment Pulse & Sentiment Composition component.
-Visualizes aggregate sentiment with dynamic data-driven business interpretation.
+Renders both panels in a single full-width CSS Grid row so heights stay identical.
 """
 
 import streamlit as st
-import plotly.graph_objects as go
 import pandas as pd
 from frontend.ui_utils import render_html
+from frontend.theme import (
+    BG_CARD,
+    BG_INSET,
+    BG_SOFT_FILL,
+    BORDER_SUBTLE,
+    CARD_SHADOW,
+    TEXT_PRIMARY,
+    TEXT_SECONDARY,
+    TEXT_MUTED,
+    TEXT_CAPTION,
+    SEMANTIC_POS,
+    SEMANTIC_NEU,
+    SEMANTIC_NEG,
+)
+
+
+def render_sentiment_pulse_pair(
+    total: int,
+    pos: int,
+    neu: int,
+    neg: int,
+    pct_pos: float,
+    pct_neu: float,
+    pct_neg: float,
+):
+    """Render Sentiment Pulse SVG donut and 3-Class Composition side-by-side at equal height."""
+    circumference = 389.56
+    gap = 2.6
+
+    pos_raw = (pct_pos / 100.0) * circumference
+    neu_raw = (pct_neu / 100.0) * circumference
+    neg_raw = (pct_neg / 100.0) * circumference
+
+    active_count = sum(1 for v in (pos_raw, neu_raw, neg_raw) if v > 0.5)
+    g = gap if active_count > 1 else 0.0
+
+    pos_dash = max(0.0, pos_raw - g)
+    neu_dash = max(0.0, neu_raw - g)
+    neg_dash = max(0.0, neg_raw - g)
+
+    render_html(f"""
+    <div style="width:100%;box-sizing:border-box;display:grid;grid-template-columns:1.08fr 2.02fr;gap:14px;align-items:stretch;margin-bottom:4px;">
+        <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};border-radius:12px;padding:18px 22px;box-shadow:{CARD_SHADOW};display:flex;flex-direction:column;justify-content:space-between;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                <span style="font-size:13.5px;font-weight:600;letter-spacing:-0.01em;color:{TEXT_PRIMARY};">Customer sentiment pulse</span>
+                <span style="font-size:11.5px;color:{TEXT_CAPTION};font-variant-numeric:tabular-nums;">{total:,} reviews</span>
+            </div>
+            <div style="display:flex;justify-content:center;align-items:center;padding:6px 0;">
+                <svg width="168" height="168" viewBox="0 0 186 186" style="display:block;">
+                    <circle cx="93" cy="93" r="62" fill="none" stroke="{BG_INSET}" stroke-width="13" stroke-linecap="butt" />
+                    <circle cx="93" cy="93" r="62" fill="none" stroke="{SEMANTIC_NEG}" stroke-width="13"
+                            stroke-dasharray="{neg_dash:.2f} {circumference:.2f}"
+                            stroke-dashoffset="{-(pos_raw + neu_raw):.2f}"
+                            stroke-linecap="butt"
+                            transform="rotate(-90 93 93)" />
+                    <circle cx="93" cy="93" r="62" fill="none" stroke="{SEMANTIC_NEU}" stroke-width="13"
+                            stroke-dasharray="{neu_dash:.2f} {circumference:.2f}"
+                            stroke-dashoffset="{-pos_raw:.2f}"
+                            stroke-linecap="butt"
+                            transform="rotate(-90 93 93)" />
+                    <circle cx="93" cy="93" r="62" fill="none" stroke="{SEMANTIC_POS}" stroke-width="13"
+                            stroke-dasharray="{pos_dash:.2f} {circumference:.2f}"
+                            stroke-dashoffset="0"
+                            stroke-linecap="butt"
+                            transform="rotate(-90 93 93)" />
+                    <circle cx="93" cy="93" r="54" fill="{BG_CARD}" />
+                    <text x="93" y="88" text-anchor="middle" font-family="'Inter', sans-serif" font-weight="700" font-size="25" fill="{TEXT_PRIMARY}" letter-spacing="-0.6">{pct_pos:.1f}%</text>
+                    <text x="93" y="106" text-anchor="middle" font-family="'Inter', sans-serif" font-weight="600" font-size="10" fill="{TEXT_MUTED}" letter-spacing="0.8">POSITIVE</text>
+                </svg>
+            </div>
+            <div style="display:flex;justify-content:center;gap:16px;margin-top:2px;font-size:11.5px;color:{TEXT_SECONDARY};">
+                <span style="display:flex;align-items:center;gap:5px;"><span style="width:7px;height:7px;border-radius:50%;background:{SEMANTIC_POS};display:inline-block;"></span>Positive</span>
+                <span style="display:flex;align-items:center;gap:5px;"><span style="width:7px;height:7px;border-radius:50%;background:{SEMANTIC_NEU};display:inline-block;"></span>Neutral</span>
+                <span style="display:flex;align-items:center;gap:5px;"><span style="width:7px;height:7px;border-radius:50%;background:{SEMANTIC_NEG};display:inline-block;"></span>Negative</span>
+            </div>
+        </div>
+
+        <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};border-radius:12px;padding:18px 22px;box-shadow:{CARD_SHADOW};display:flex;flex-direction:column;justify-content:space-between;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+                <span style="font-size:13.5px;font-weight:600;letter-spacing:-0.01em;color:{TEXT_PRIMARY};">Sentiment composition</span>
+                <span style="background:{BG_SOFT_FILL};border:1px solid {BORDER_SUBTLE};padding:2px 9px;border-radius:6px;font-size:11px;font-weight:600;color:{TEXT_MUTED};">3-class split</span>
+            </div>
+            <div>
+                <div style="display:flex;width:100%;height:8px;gap:3px;margin-bottom:16px;">
+                    <div style="width:{pct_pos:.2f}%;background-color:{SEMANTIC_POS};border-radius:4px;"></div>
+                    <div style="width:{pct_neu:.2f}%;background-color:{SEMANTIC_NEU};border-radius:4px;"></div>
+                    <div style="width:{pct_neg:.2f}%;background-color:{SEMANTIC_NEG};border-radius:4px;"></div>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:12px;">
+                    <div style="background:{BG_SOFT_FILL};box-shadow:inset 0 2.5px 0 0 {SEMANTIC_POS};border-radius:8px;padding:14px 16px;text-align:left;">
+                        <div style="font-size:11px;font-weight:600;color:{SEMANTIC_POS};text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px;">Positive</div>
+                        <div style="font-size:25px;font-weight:700;color:{TEXT_PRIMARY};letter-spacing:-0.025em;line-height:1.1;margin-bottom:4px;font-variant-numeric:tabular-nums;">{pct_pos:.1f}%</div>
+                        <span style="font-size:11.5px;color:{TEXT_CAPTION};font-variant-numeric:tabular-nums;">{pos:,} reviews</span>
+                    </div>
+                    <div style="background:{BG_SOFT_FILL};box-shadow:inset 0 2.5px 0 0 {SEMANTIC_NEU};border-radius:8px;padding:14px 16px;text-align:left;">
+                        <div style="font-size:11px;font-weight:600;color:{SEMANTIC_NEU};text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px;">Neutral</div>
+                        <div style="font-size:25px;font-weight:700;color:{TEXT_PRIMARY};letter-spacing:-0.025em;line-height:1.1;margin-bottom:4px;font-variant-numeric:tabular-nums;">{pct_neu:.1f}%</div>
+                        <span style="font-size:11.5px;color:{TEXT_CAPTION};font-variant-numeric:tabular-nums;">{neu:,} reviews</span>
+                    </div>
+                    <div style="background:{BG_SOFT_FILL};box-shadow:inset 0 2.5px 0 0 {SEMANTIC_NEG};border-radius:8px;padding:14px 16px;text-align:left;">
+                        <div style="font-size:11px;font-weight:600;color:{SEMANTIC_NEG};text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px;">Negative</div>
+                        <div style="font-size:25px;font-weight:700;color:{TEXT_PRIMARY};letter-spacing:-0.025em;line-height:1.1;margin-bottom:4px;font-variant-numeric:tabular-nums;">{pct_neg:.1f}%</div>
+                        <span style="font-size:11.5px;color:{TEXT_CAPTION};font-variant-numeric:tabular-nums;">{neg:,} reviews</span>
+                    </div>
+                </div>
+            </div>
+            <div style="font-size:11.5px;color:{TEXT_CAPTION};margin-top:14px;line-height:1.45;">
+                Class imbalance (~70% positive) makes <b style="color:{TEXT_SECONDARY};">Macro Recall</b> essential so neutral and negative complaints stay visible.
+            </div>
+        </div>
+    </div>
+    """)
 
 
 def render_sentiment_pulse(df_filtered: pd.DataFrame, df_total: pd.DataFrame = None):
-    """
-    Renders Customer Sentiment Pulse (Left) and Sentiment Composition (Right)
-    in a clean, coherent card layout with transparent Plotly charts.
-    """
+    """Backward-compatible entry point accepting a filtered DataFrame."""
     total_active = len(df_filtered)
     if total_active == 0:
         st.warning("No reviews match the current filter selection.")
@@ -25,90 +133,12 @@ def render_sentiment_pulse(df_filtered: pd.DataFrame, df_total: pd.DataFrame = N
     neu_count = int((df_filtered["sentiment"] == "neutral").sum())
     neg_count = int((df_filtered["sentiment"] == "negative").sum())
 
-    pos_pct = (pos_count / total_active) * 100
-    neu_pct = (neu_count / total_active) * 100
-    neg_pct = (neg_count / total_active) * 100
-
-    col_left, col_right = st.columns([1.1, 1.9])
-
-    # ── LEFT: CUSTOMER SENTIMENT PULSE ──────────────────────────────────────────
-    with col_left:
-        render_html(f"""
-        <div style="background:#111317;border:1px solid rgba(255,255,255,0.07);border-radius:8px;padding:20px;margin-bottom:8px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-                <span style="font-size:11px;font-weight:600;color:#9ca3af;text-transform:uppercase;letter-spacing:0.05em;">
-                    CUSTOMER SENTIMENT PULSE
-                </span>
-                <span style="font-size:11px;color:#6b7280;font-family:monospace;">
-                    {total_active:,} reviews
-                </span>
-            </div>
-        </div>
-        """)
-
-        fig_donut = go.Figure(data=[go.Pie(
-            labels=["Positive", "Neutral", "Negative"],
-            values=[pos_count, neu_count, neg_count],
-            hole=0.68,
-            marker=dict(colors=["#10b981", "#f59e0b", "#ef4444"], line=dict(color="#111317", width=2)),
-            textinfo="none",
-            hoverinfo="label+percent+value",
-            sort=False,
-        )])
-        fig_donut.update_layout(
-            showlegend=False,
-            height=160,
-            margin=dict(l=10, r=10, t=10, b=10),
-            paper_bgcolor="rgba(0,0,0,0)",
-            plot_bgcolor="rgba(0,0,0,0)",
-            annotations=[
-                dict(
-                    text=f"<b style='font-size:22px;color:#ffffff;'>{pos_pct:.1f}%</b><br><span style='font-size:10px;color:#10b981;font-weight:700;'>POSITIVE</span>",
-                    x=0.5, y=0.5,
-                    font=dict(family="Inter, sans-serif"),
-                    showarrow=False,
-                )
-            ]
-        )
-        st.plotly_chart(fig_donut, width='stretch', config={"displayModeBar": False})
-
-    # ── RIGHT: SENTIMENT COMPOSITION ────────────────────────────────────────────
-    with col_right:
-        render_html(f"""
-        <div style="background:#111317;border:1px solid rgba(255,255,255,0.07);border-radius:8px;padding:20px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-                <span style="font-size:11px;font-weight:600;color:#9ca3af;text-transform:uppercase;letter-spacing:0.05em;">
-                    SENTIMENT COMPOSITION
-                </span>
-                <span style="font-size:11px;color:#9ca3af;background:rgba(255,255,255,0.05);padding:2px 8px;border-radius:4px;border:1px solid rgba(255,255,255,0.07);">
-                    3-Class Classification
-                </span>
-            </div>
-
-            <div style="display:flex;height:8px;border-radius:4px;overflow:hidden;background:#1e2533;margin-bottom:14px;">
-                <div style="width:{pos_pct}%;background:#10b981;"></div>
-                <div style="width:{neu_pct}%;background:#f59e0b;"></div>
-                <div style="width:{neg_pct}%;background:#ef4444;"></div>
-            </div>
-
-            <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:10px;">
-                <div style="background:#181b21;border:1px solid rgba(255,255,255,0.07);border-radius:6px;padding:12px 14px;text-align:center;">
-                    <div style="font-size:11px;font-weight:600;color:#10b981;text-transform:uppercase;">Positive</div>
-                    <div style="font-size:22px;font-weight:700;color:#ffffff;margin:2px 0;">{pos_pct:.1f}%</div>
-                    <div style="font-size:11px;color:#6b7280;">{pos_count:,} reviews</div>
-                </div>
-
-                <div style="background:#181b21;border:1px solid rgba(255,255,255,0.07);border-radius:6px;padding:12px 14px;text-align:center;">
-                    <div style="font-size:11px;font-weight:600;color:#f59e0b;text-transform:uppercase;">Neutral</div>
-                    <div style="font-size:22px;font-weight:700;color:#ffffff;margin:2px 0;">{neu_pct:.1f}%</div>
-                    <div style="font-size:11px;color:#6b7280;">{neu_count:,} reviews</div>
-                </div>
-
-                <div style="background:#181b21;border:1px solid rgba(255,255,255,0.07);border-radius:6px;padding:12px 14px;text-align:center;">
-                    <div style="font-size:11px;font-weight:600;color:#ef4444;text-transform:uppercase;">Negative</div>
-                    <div style="font-size:22px;font-weight:700;color:#ffffff;margin:2px 0;">{neg_pct:.1f}%</div>
-                    <div style="font-size:11px;color:#6b7280;">{neg_count:,} reviews</div>
-                </div>
-            </div>
-        </div>
-        """)
+    render_sentiment_pulse_pair(
+        total=total_active,
+        pos=pos_count,
+        neu=neu_count,
+        neg=neg_count,
+        pct_pos=(pos_count / total_active) * 100,
+        pct_neu=(neu_count / total_active) * 100,
+        pct_neg=(neg_count / total_active) * 100,
+    )
