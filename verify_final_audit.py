@@ -54,7 +54,7 @@ def run_audit():
     if os.path.exists(info_file):
         with open(info_file, "r", encoding="utf-8") as f:
             meta = json.load(f)
-        print(f"   [PASS] Dataset metadata verified: {meta.get('total_reviews', 0):,} reviews recorded")
+        print(f"   [PASS] Dataset metadata verified: {meta.get('final_usable_rows', meta.get('total_reviews', 0)):,} reviews recorded")
     else:
         failures.append(f"Missing dataset metadata: {info_file}")
 

@@ -1,185 +1,184 @@
-# Customer Feedback Intelligence & Sentiment Analysis Dashboard
+# Customer Sentiment Intelligence Dashboard
 
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![Streamlit](https://img.shields.io/badge/Streamlit-1.59+-FF4B4B.svg?logo=streamlit&logoColor=white)](https://streamlit.io)
-[![Scikit-Learn](https://img.shields.io/badge/Scikit--Learn-1.5+-F7931E.svg?logo=scikit-learn&logoColor=white)](https://scikit-learn.org)
+[![Scikit-Learn](https://img.shields.io/badge/Scikit--Learn-1.7+-F7931E.svg?logo=scikit-learn&logoColor=white)](https://scikit-learn.org)
 [![DistilBERT](https://img.shields.io/badge/DistilBERT-Multilingual-FFD700.svg?logo=huggingface)](https://huggingface.co/lxyuan/distilbert-base-multilingual-cased-sentiments-student)
-[![Tests](https://img.shields.io/badge/Tests-60%20Passed-22C55E.svg)](./pytest.ini)
+[![Tests](https://img.shields.io/badge/Tests-60%20Passed-0B7250.svg)](./pytest.ini)
 
-A production-grade, 3-tier NLP intelligence system for customer sentiment analysis, aspect-based pain-point extraction, and automated decision support. Built on **FastAPI**, **SQLite**, **Scikit-Learn**, **DistilBERT Transformer**, and **Streamlit** — trained and evaluated on real **Amazon All Beauty Reviews 2023** data (81,700 reviews) with live **Google Places API** review ingestion.
+A modular 3-tier NLP intelligence platform for customer sentiment classification, calibrated 3-class probability scoring, aspect-level pain-point extraction, and rating-vs-sentiment mismatch diagnostics. Built with **FastAPI**, **SQLite / SQLAlchemy**, **Scikit-Learn**, **HuggingFace DistilBERT**, **KeyBERT**, and **Streamlit**, trained and evaluated on **85,663** processed **Amazon All Beauty 2023** customer reviews with optional **Google Places API** store review analysis.
 
 ---
 
-## 🏛️ System Architecture
+## System Architecture
 
 ```
 mini/
 ├── backend/
 │   ├── app/
-│   │   ├── main.py                     # FastAPI entrypoint (all routers registered)
+│   │   ├── main.py                       # FastAPI entrypoint (registers all API routers)
+│   │   ├── schemas.py                    # Pydantic schemas (includes 3-class probabilities)
 │   │   ├── api/
-│   │   │   ├── predict.py              # POST /predict, POST /predict/batch (DistilBERT + TF-IDF)
-│   │   │   ├── reviews.py              # GET /reviews (sentiment + product filter + pagination)
-│   │   │   ├── stats.py                # GET /stats, /stats/keywords/{sentiment}, /stats/keywords/keybert
-│   │   │   ├── places.py               # GET /places/search, GET /places/{id}/analyze
-│   │   │   └── auth.py                 # POST /auth/register, /auth/login, GET /auth/me (JWT HS256 RBAC)
+│   │   │   ├── predict.py                # POST /predict/, POST /predict/batch
+│   │   │   ├── reviews.py                # GET /reviews/ (filtering & pagination)
+│   │   │   ├── stats.py                  # GET /stats/, /stats/keywords/keybert, /stats/keywords/{sentiment}
+│   │   │   ├── places.py                 # GET /places/search, GET /places/{id}/analyze
+│   │   │   └── auth.py                   # POST /auth/register, /auth/login, GET /auth/me (JWT HS256 RBAC)
 │   │   ├── ml/
-│   │   │   ├── preprocessing.py        # clean_text() — negation-aware, deduplicated (21-token whitelist)
-│   │   │   ├── features.py             # TF-IDF (unigrams + bigrams, top 10,000 features, L2-normalized)
-│   │   │   ├── train.py                # LR, Balanced LR, LinearSVC training pipeline
-│   │   │   ├── evaluate.py             # Empirical evaluation (Macro F1, Macro Recall, Confusion Matrix)
-│   │   │   ├── keywords.py             # Linear coefficient word attribution & surrogate explainability
-│   │   │   ├── keybert_extractor.py    # KeyBERT semantic aspect extractor (all-MiniLM-L6-v2 + MMR)
-│   │   │   └── distilbert_model.py     # DistilBERT multilingual transformer inference pipeline
+│   │   │   ├── preprocessing.py          # clean_text() — HTML/URL strip, negation expansion, deduplication
+│   │   │   ├── features.py               # TF-IDF (unigrams + bigrams, 10,000 features)
+│   │   │   ├── train.py                  # Standard LR, Balanced LR, LinearSVC training pipeline
+│   │   │   ├── evaluate.py               # Held-out evaluation (Macro Recall, Macro F1, Confusion Matrix)
+│   │   │   ├── keywords.py               # Linear token weight attribution & surrogate explainability
+│   │   │   ├── keybert_extractor.py      # KeyBERT keyphrase extraction (all-MiniLM-L6-v2 + MMR)
+│   │   │   └── distilbert_model.py       # DistilBERT multilingual 3-class transformer pipeline
 │   │   ├── db/
-│   │   │   ├── database.py             # SQLAlchemy session & SQLite engine
-│   │   │   ├── models.py               # DB tables: reviews, predictions, model_metrics, users, query_history
-│   │   │   └── crud.py                 # DB read/write helpers (sentiment-joined queries)
-│   │   ├── services/
-│   │   │   └── google_places.py        # Google Places API (Text Search + Place Details + mock fallback)
-│   │   └── schemas.py                  # Pydantic request/response validation schemas
+│   │   │   ├── database.py               # SQLAlchemy engine & SQLite session factory
+│   │   │   ├── models.py                 # ORM tables: reviews, predictions, model_metrics, users, query_history
+│   │   │   └── crud.py                   # Database CRUD & aggregate query helpers
+│   │   └── services/
+│   │       └── google_places.py          # Google Places API (Text Search + Place Details)
 │   ├── data/
 │   │   └── processed/
-│   │       ├── amazon_all_beauty_reviews.csv   # 81.7K preprocessed genuine customer reviews
-│   │       └── dataset_info.json               # Class distribution & metadata
-│   ├── data/raw/                        # Raw downloaded files — gitignored
-│   ├── models/                         # Serialized ML artifacts (.joblib)
+│   │       ├── amazon_all_beauty_reviews.csv   # 85,663 preprocessed genuine customer reviews
+│   │       └── dataset_info.json               # Corpus counts, sampling metadata & class distribution
+│   ├── models/                           # Pre-trained TF-IDF & classifier artifacts (.joblib + benchmarks)
 │   │   ├── tfidf_vectorizer.joblib
-│   │   ├── logistic_regression.joblib
 │   │   ├── balanced_logistic_regression.joblib
+│   │   ├── logistic_regression.joblib
 │   │   ├── linearsvc.joblib
 │   │   ├── evaluation_results.json
 │   │   └── label_info.json
-│   ├── init_db.py                      # Database schema creator & metric seeder
-│   ├── migrate_db.py                   # Safe, non-destructive schema migration
-│   ├── prepare_dataset.py              # Raw review extractor & preprocessor
-│   ├── requirements.txt                # Backend dependencies
-│   └── tests/                          # Automated backend test suites (60 tests)
-│       ├── test_api.py                 # Core API endpoint tests (14 tests)
-│       ├── test_auth_and_models.py     # Auth, JWT, and Model Registry tests (5 tests)
-│       ├── test_phase5_google_places.py# Google Places integration & resilience tests (36 tests)
-│       └── test_preprocessing.py       # NLP cleaning unit tests (5 tests)
+│   ├── init_db.py                        # Initializes SQLite schema & seeds benchmark metrics
+│   ├── migrate_db.py                     # Non-destructive schema migration utility
+│   ├── prepare_dataset.py                # Deterministic corpus sampler & cleaner
+│   ├── requirements.txt                  # Pinned full dependency list
+│   └── tests/                            # 60 automated backend pytest specs
+│       ├── test_api.py                   # Core FastAPI router & inference tests (14 tests)
+│       ├── test_auth_and_models.py       # JWT auth, password hashing & model list tests (5 tests)
+│       ├── test_phase5_google_places.py  # Places resilience, schema & pulse tests (36 tests)
+│       └── test_preprocessing.py         # Text preprocessing unit tests (5 tests)
 ├── frontend/
-│   ├── streamlit_app.py                # App shell, dark design system, sidebar navigation
-│   ├── api_client.py                   # Unified HTTP client communicating with backend
-│   ├── data_loader.py                  # Cached review dataset loader
-│   ├── unseen_review_loader.py         # Held-out validation review sampler (16,336 split)
-│   ├── ui_utils.py                     # Safe HTML rendering utilities
-│   ├── components/                     # Modular dashboard components
-│   │   ├── sentiment_pulse.py          # Interactive Sentiment Pulse gauge
-│   │   ├── review_feed.py              # Filterable review feed with attribution badges
-│   │   ├── pain_point_section.py       # Aspect & complaint breakdown engine
-│   │   ├── mismatch_section.py         # Star rating vs. AI sentiment mismatch detector
-│   │   ├── aspect_analyzer.py          # 7-dimension aspect & issue priority extractor
-│   │   ├── vibe_meter.py               # Moctale 180° Semicircular Purchase Confidence Meter & Donut
-│   │   └── live_places_section.py      # Google Places live analysis component
-│   └── pages/                          # Multi-page dashboard modules
-│       ├── 0_about.py                  # Executive Overview & system architecture
-│       ├── 1_overview.py               # Historical Pulse & overall analysis
-│       ├── 2_live_prediction.py        # Live single & batch review inference
-│       ├── 4_model_comparison.py       # Model benchmark & evaluation matrices
-│       └── 5_product_intelligence.py   # ASIN-level product intelligence
+│   ├── streamlit_app.py                  # Sidebar navigation shell, CSS design tokens & Plotly template
+│   ├── theme.py                          # Architectural Alabaster & Editorial Cobalt color tokens (WCAG 2.2 AA)
+│   ├── ui_utils.py                       # Safe HTML normalization & shared header components
+│   ├── api_client.py                     # Cached FastAPI HTTP client
+│   ├── data_loader.py                    # Cached CSV dataset, metadata & benchmark loaders
+│   ├── unseen_review_loader.py           # Stratified 20% held-out split sampler & evaluator
+│   ├── components/
+│   │   ├── aspect_analyzer.py            # 7-dimension aspect, root-cause issue & action extractor
+│   │   ├── sentiment_pulse.py            # SVG Sentiment Pulse ring & 3-class composition panel
+│   │   ├── vibe_meter.py                 # Semicircular Purchase Confidence Gauge & Aspect Donut
+│   │   ├── mismatch_section.py           # Star rating vs. textual sentiment mismatch diagnostics
+│   │   ├── pain_point_section.py         # Root-cause issue chart & priority remediation cards
+│   │   ├── review_feed.py                # Sortable/filterable review diagnostics feed
+│   │   └── live_places_section.py        # Verified venue sentiment inspection component
+│   └── pages/
+│       ├── 1_overview.py                 # Historical Pulse (default view)
+│       ├── 2_live_prediction.py          # Live Inference (presets, 3-class probabilities, attribution, batch CSV)
+│       ├── 4_model_comparison.py         # Benchmark Zoo (metrics, confusion matrices & held-out inspector)
+│       ├── 5_product_intelligence.py     # Product Insights (SKU volume filter, ASIN drilldown & comparison)
+│       └── 0_about.py                    # System Overview (architecture, class rationale & telemetry)
 ├── .streamlit/
-│   ├── config.toml                     # Theme & server configuration
-│   └── secrets.toml.example            # Safe template for API keys
-├── run_project.bat                     # Windows 1-click launcher (Python 3.10 pinned)
-├── smoke_test_unseen.py                # Latency & held-out review split smoke test
-├── verify_final_audit.py               # Full 6-tier system integrity audit
-├── pytest.ini                          # Test configuration & path setup
-└── README.md
+│   ├── config.toml                       # Light theme, typography & server settings
+│   └── secrets.toml.example              # Safe template for Streamlit secrets
+├── .env.example                          # Environment variable template (GOOGLE_PLACES_API_KEY)
+├── pytest.ini                            # Pytest configuration
+├── requirements.txt                      # Core runtime requirements
+├── run_project.bat                       # Windows 1-click launcher (API :8000 + UI :8501)
+├── smoke_test_unseen.py                  # Latency & held-out review split smoke test
+└── verify_final_audit.py                 # End-to-end 6-tier system integrity check
 ```
 
 ---
 
-## 📦 Dataset
+## Dataset
 
-- **Source:** Amazon Reviews 2023 — All Beauty category
-- **Size:** 81,700 preprocessed genuine customer reviews
-- **Split:** 80% train / 20% held-out test (stratified) — **16,336 test reviews**
-- **Class Distribution:** ~70% Positive · ~21.6% Negative · ~8.4% Neutral
-- **Preprocessing:** Negation-aware cleaning, contraction expansion, 21-token stopword whitelist, deduplication
+- **Source:** Amazon Reviews 2023 — All Beauty category (`All_Beauty.jsonl.gz`, 701,528 raw records sampled deterministically with `random_seed=42`)
+- **Processed Corpus:** **85,663** deduplicated customer reviews
+- **Validation Split:** Stratified 80% train / 20% held-out test split (**16,336 held-out test reviews**)
+- **Class Distribution:** **70.6%** Positive (60,474) · **21.21%** Negative (18,167) · **8.2%** Neutral (7,022)
+- **Labeling Rule:** `1.0–2.0 ★` → `negative`, `3.0 ★` → `neutral`, `4.0–5.0 ★` → `positive`
 
 ---
 
-## 📊 Model Evaluation & Empirical Benchmark
+## Model Evaluation & Empirical Benchmark
 
-Evaluated on the **held-out 20% stratified test set (16,336 genuine Amazon customer reviews)**:
+Evaluated on the **held-out 20% stratified test split (16,336 reviews)**:
 
-| Model Architecture | Test Accuracy | Macro Recall *(Decisive)* | Macro Precision | Macro F1 | Weighted F1 | Per-Sample Latency |
+| Model | Test Accuracy | Macro Recall *(Decisive)* | Macro Precision | Macro F1 | Weighted F1 | Batch Speed *(per review)* |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Balanced Logistic Regression** 🏆 | 79.70% | **70.84%** *(+8.95%)* | 65.57% | **0.6677** *(+0.042)* | 0.8179 | **0.000186 ms** (186 ns) |
-| **LinearSVC** | 84.67% | 62.48% | 67.12% | 0.6311 | 0.8285 | 0.000122 ms |
-| **Standard Logistic Regression** | **85.02%** | 61.89% | **68.15%** | 0.6253 | **0.8282** | 0.000122 ms |
-| **DistilBERT Multilingual** | SOTA Contextual | Robust Semantic | Contextual | Contextual | High Semantic | ~250.0 ms |
+| **Balanced Logistic Regression** *(Production)* | 79.70% | **70.84%** *(+8.95 pts)* | 65.57% | **0.6677** | 0.8179 | `0.000186 ms` |
+| **LinearSVC** | 84.67% | 62.48% | 67.12% | 0.6311 | 0.8285 | `0.000122 ms` |
+| **Standard Logistic Regression** | **85.02%** | 61.89% | **68.15%** | 0.6253 | **0.8282** | `0.000122 ms` |
+| **DistilBERT Multilingual** | Sequence Transformer | 3-Class Contextual | Contextual | Contextual | Semantic | ~250 ms (CPU) |
 
-> ### 💡 Why Macro Recall & Macro F1 are the Decisive Metrics:
-> Customer review datasets suffer from severe class imbalance (**~70% positive, 21.6% negative, 8.4% neutral**). A standard classifier achieves high raw accuracy by almost always predicting positive (achieving only **11.27% recall on neutral reviews**).  
-> **Balanced Logistic Regression** applies inverse class frequency weighting ($w_c = \frac{N}{|C| \cdot N_c}$), boosting **Neutral Recall from 11.27% to 52.65% (+41.38 percentage points)** and preserving **75.66% Negative Recall**, ensuring critical customer dissatisfaction is never ignored.
->
-> **Catastrophic Error Reduction:** Misclassifying an angry customer review as Positive collapses from **644 instances** in Standard LR down to **187 instances** in Balanced LR—a **70.96% relative reduction** in catastrophic dissatisfaction leakage.
+### Why Macro Recall Determines Model Selection
+Customer feedback datasets exhibit heavy positive skew (~70.6% positive vs. 8.2% neutral). Unweighted classifiers optimize raw accuracy by favoring majority positive labels while missing neutral and negative complaints. Applying balanced inverse-frequency class weights ($w_c = \frac{N}{|C| \cdot N_c}$) in **Balanced Logistic Regression** lifts **Macro Recall from 61.89% to 70.84%** while maintaining fast linear inference and calibrated 3-class probabilities.
 
 ---
 
-## ⚡ Quick Start
+## Dashboard Pages
 
-### Option A: 1-Click Launch (Windows)
-Double-click the **`run_project.bat`** file in the root folder. It will:
-1. Initialize the SQLite database schema and seed model benchmarks.
-2. Launch the FastAPI backend on port `8000`.
-3. Launch the Streamlit dashboard on port `8501`.
+| Navigation Route | Module | Key Capabilities |
+| :--- | :--- | :--- |
+| **Historical Pulse** *(Default)* | `frontend/pages/1_overview.py` | Filterable corpus KPIs, Sentiment Pulse ring, Purchase Confidence gauge, Aspect Friction donut, Quarterly Trajectory (`Volume` / `Positive %` / `3-Class Split`), Star Spread, Rating × Sentiment Mismatch inspector, and Review Feed |
+| **Live Inference** | `frontend/pages/2_live_prediction.py` | Quick preset pills, model selector (Balanced LR, DistilBERT, LinearSVC, Standard LR), calibrated 3-class probabilities bar, TF-IDF word attribution highlights, session history, and batch CSV scoring/export |
+| **Benchmark Zoo** | `frontend/pages/4_model_comparison.py` | Model comparison cards, full benchmark dataframe, latency comparison, Recall % / Raw Counts confusion matrices, and live Sample Inspector on the 20% held-out split |
+| **Product Insights** | `frontend/pages/5_product_intelligence.py` | SKU volume filter (`10+`, `50+`, `All SKUs`), complaint/rating sorting, ASIN drilldown, SKU timeline vs. verification split, root-cause remediation table, cross-SKU benchmarking, and CSV audit export |
+| **System Overview** | `frontend/pages/0_about.py` | Production decision metric rationale, 3-tier technical stack, dataset class distribution, held-out benchmark summary, and navigation guide |
 
 ---
+
+## Quick Start
+
+### Option A: Windows 1-Click Launcher
+Run **`run_project.bat`** from the project root. It initializes SQLite tables (`backend/init_db.py`), starts FastAPI on port `8000`, and launches Streamlit on port `8501`.
 
 ### Option B: Manual CLI Setup
 
-#### 1. Clone the repository
-```bash
-git clone https://github.com/amanydvvv/CUSTOMER-SENTIMENT-ANALYSIS-DASHBOARD.git
-cd CUSTOMER-SENTIMENT-ANALYSIS-DASHBOARD
-```
+1. **Clone the repository**
+   ```bash
+   git clone https://github.com/amanydvvv/CUSTOMER-SENTIMENT-ANALYSIS-DASHBOARD.git
+   cd CUSTOMER-SENTIMENT-ANALYSIS-DASHBOARD
+   ```
 
-#### 2. Install dependencies
-```bash
-pip install -r backend/requirements.txt
-```
+2. **Install dependencies**
+   ```bash
+   pip install -r backend/requirements.txt
+   ```
+   *(Pre-trained `.joblib` models and processed `amazon_all_beauty_reviews.csv` are already included. Run `python backend/app/ml/train.py` only if you want to retrain models from scratch.)*
 
-#### 3. Train the ML models
-```bash
-python backend/app/ml/train.py
-```
-> **Note:** `.joblib` model files are **not included** in the repo (gitignored due to size). You must run this step before starting the backend.
+3. **Initialize the SQLite database**
+   ```bash
+   python backend/init_db.py
+   ```
 
-#### 4. Initialize the database
-```bash
-python backend/init_db.py
-```
+4. **Start the FastAPI backend (Terminal 1)**
+   ```bash
+   cd backend
+   python -m uvicorn app.main:app --port 8000
+   ```
+   - Swagger UI: **http://localhost:8000/docs**
+   - ReDoc: **http://localhost:8000/redoc**
 
-#### 5. Run the Backend API (Terminal 1)
-```bash
-cd backend
-python -m uvicorn app.main:app --port 8000
-```
-* Interactive Swagger Docs → **[http://localhost:8000/docs](http://localhost:8000/docs)**
-* Alternative ReDoc → **[http://localhost:8000/redoc](http://localhost:8000/redoc)**
-
-#### 6. Run the Frontend Dashboard (Terminal 2)
-```bash
-streamlit run frontend/streamlit_app.py
-```
-* Dashboard UI → **[http://localhost:8501](http://localhost:8501)**
+5. **Start the Streamlit dashboard (Terminal 2)**
+   ```bash
+   streamlit run frontend/streamlit_app.py --server.port 8501
+   ```
+   - Dashboard UI: **http://localhost:8501**
 
 ---
 
-## 🧪 Automated Testing & QA
+## Testing & Verification
 
-Run the full automated test suite (60 tests covering NLP cleaning, API endpoints, auth security, and Google Places integration):
-
+Run the full 60-test backend suite:
 ```bash
 python -m pytest backend/tests -v
 ```
 
-Run independent smoke and integrity checks:
+Run independent held-out latency & end-to-end system integrity checks:
 ```bash
 python smoke_test_unseen.py
 python verify_final_audit.py
@@ -187,62 +186,28 @@ python verify_final_audit.py
 
 ---
 
-## 🗂️ Dashboard Pages
+## API Reference
 
-| Page | Description |
-| :--- | :--- |
-| **About / Overview** (`0_about.py`) | Executive summary, system architecture, tech stack |
-| **Historical Pulse** (`1_overview.py`) | Aggregate sentiment trends, rating distributions, time-series explorer |
-| **Live Prediction** (`2_live_prediction.py`) | Real-time single & batch review inference with confidence scores |
-| **Model Comparison** (`4_model_comparison.py`) | Side-by-side benchmark metrics, confusion matrices, classification reports |
-| **Product Intelligence** (`5_product_intelligence.py`) | ASIN-level deep dives — aspect breakdown, pain points, vibe meter |
-
----
-
-## 🛠️ API Reference
-
-| Method | Endpoint | Request Schema | Description |
+| Method | Endpoint | Schema | Description |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/predict/` | `ReviewCreate` | Real-time sentiment prediction with calibrated confidence score |
-| `POST` | `/predict/batch` | `BatchPredictRequest` | High-throughput batch inference over arrays of review texts |
-| `GET` | `/reviews/` | Query Params | Fetch paginated historical reviews with sentiment and product filters |
-| `GET` | `/stats/` | None | Dashboard summary metrics, top keywords, and class distributions |
-| `GET` | `/stats/keywords/{sentiment}` | Path Param | Linear model coefficient-derived keywords per sentiment class |
-| `GET` | `/stats/keywords/keybert` | Query Params | Dense transformer keyphrase extraction using KeyBERT (MMR) |
-| `GET` | `/places/search` | Query Params | Search businesses via Google Places API (with resilient fallback) |
-| `GET` | `/places/{id}/analyze` | Path Param | Ingest and analyze live Google reviews with custom ML model |
-| `POST` | `/auth/register` | `UserRegister` | Register user account with bcrypt password hashing |
-| `POST` | `/auth/login` | `UserLogin` | Authenticate user and issue signed HS256 JWT access token |
-| `GET` | `/auth/me` | Bearer Token | Retrieve currently authenticated user context and role |
-| `GET` | `/models/metrics` | None | Retrieve live empirical evaluation metrics from SQLite DB |
-| `GET` | `/models` | None | List available models in the active model zoo |
-| `GET` | `/health` | None | Backend service health, DB connectivity, and ML artifact check |
+| `POST` | `/predict/` | `ReviewCreate` | Single-review sentiment prediction, calibrated confidence & `class_probabilities` |
+| `POST` | `/predict/batch` | `BatchPredictRequest` | Batch inference over arrays of review texts |
+| `GET` | `/reviews/` | Query Params | Paginated stored reviews with sentiment and product filters |
+| `GET` | `/stats/` | — | Aggregate DB stats, top linear keywords & class distribution |
+| `GET` | `/stats/keywords/keybert` | Query Params | Semantic keyphrase extraction using KeyBERT (MMR) |
+| `GET` | `/stats/keywords/{sentiment}` | Path Param | Linear model coefficient keywords by sentiment class |
+| `GET` | `/places/search` | Query Params | Search venues via Google Places API (New) |
+| `GET` | `/places/{id}/analyze` | Path Param | Ingest & score Google reviews using trained ML models |
+| `POST` | `/auth/register` | `UserRegister` | Register user account with bcrypt hashing |
+| `POST` | `/auth/login` | `UserLogin` | Authenticate and issue HS256 JWT token |
+| `GET` | `/auth/me` | Bearer Token | Retrieve authenticated user profile & role |
+| `GET` | `/models/metrics` | — | Stored evaluation benchmarks from SQLite DB |
+| `GET` | `/models` | — | List available sentiment models |
+| `GET` | `/health` | — | Database, `.joblib` model artifacts & DistilBERT status check |
 
 ---
 
-## 📦 Key Dependencies
+## Configuration & Security
 
-| Package | Version | Purpose |
-| :--- | :--- | :--- |
-| `fastapi` | 0.115.12 | Async REST API framework |
-| `uvicorn` | 0.34.3 | ASGI server |
-| `streamlit` | 1.59.2 | Dashboard frontend |
-| `scikit-learn` | 1.7.2 | ML models (LR, LinearSVC, TF-IDF) |
-| `transformers` | ≥4.30.0 | DistilBERT multilingual inference |
-| `torch` | ≥2.0.0 | PyTorch backend for transformer |
-| `keybert` | ≥0.7.0 | Semantic keyphrase extraction |
-| `sentence-transformers` | ≥2.2.2 | all-MiniLM-L6-v2 embeddings |
-| `sqlalchemy` | 2.0.41 | ORM & SQLite integration |
-| `python-jose` | 3.3.0 | JWT token generation & validation |
-| `bcrypt` | 4.0.1 | Password hashing |
-| `plotly` | 5.24.1 | Interactive charts |
-| `nltk` | 3.10.3 | NLP preprocessing |
-
----
-
-## 🔒 Security & Configuration
-
-- **JWT Authentication:** HS256 signed tokens, bcrypt password hashing, RBAC-ready
-- **Secrets:** Never commit `.env` or `secrets.toml`. Use `.env.example` and `secrets.toml.example` as templates
-- **Gitignored:** `.env`, `secrets.toml`, `*.joblib` model files, `app.db`, `backend/data/raw/`
-
+- Copy `.env.example` to `.env` or `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` to supply `GOOGLE_PLACES_API_KEY` for live venue lookup.
+- `.gitignore` excludes `.env`, `secrets.toml`, `app.db`, `backend/data/raw/`, virtual environments, and bytecode caches.
