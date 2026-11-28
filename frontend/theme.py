@@ -1,7 +1,7 @@
 """
 theme.py
 ────────
-Centralized Crisp Alabaster & Editorial Cobalt design tokens for Customer Sentiment Intelligence.
+Centralized Crisp Alabaster & Editorial Cobalt design tokens for Sentiment Core — Beauty NLP Analytics.
 All foreground/background pairs are mathematically verified for WCAG 2.2 AA (>= 4.65:1 contrast)
 while keeping a calm surface hierarchy (Canvas -> Mist Sidebar -> Elevated Card -> Soft Recessed Fill).
 """

@@ -1,7 +1,7 @@
 """
 0_about.py
 ──────────
-Home / System Overview page — executive overview of Customer Sentiment Intelligence.
+Home / System Overview page — executive overview of Sentiment Core: Beauty NLP Analytics.
 Uses a single CSS Grid hero strip so all cards maintain identical vertical geometry.
 """
 
@@ -41,7 +41,7 @@ def render():
     macro_rec = float(balanced_item.get("macro_recall", balanced_item.get("recall", 0.7084))) * 100
 
     render_page_header(
-        title="Customer sentiment intelligence",
+        title="Sentiment Core",
         subtitle=(
             f"End-to-end NLP intelligence system analyzing {total_rows:,} Amazon All Beauty reviews to quantify "
             "sentiment polarity, pinpoint product friction, and inform quality decisions."

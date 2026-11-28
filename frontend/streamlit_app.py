@@ -49,7 +49,7 @@ pio.templates["sci_modern"].layout.hoverlabel = dict(
 pio.templates.default = "sci_modern"
 
 st.set_page_config(
-    page_title="Sentiment Core Intelligence",
+    page_title="Sentiment Core · Beauty NLP Analytics",
     page_icon=":material/monitoring:",
     layout="wide",
     initial_sidebar_state="locked",
@@ -791,7 +791,13 @@ def render_sidebar():
     corpus_rows = int(meta.get("final_usable_rows", 85663))
 
     with st.sidebar:
-        render_html('<div class="nav-header-label">Workspace</div>')
+        render_html(f"""
+        <div style="padding:14px 10px 10px 10px;margin-bottom:4px;">
+            <div style="font-size:15px;font-weight:700;color:{TEXT_PRIMARY};letter-spacing:-0.02em;line-height:1.1;">Sentiment Core</div>
+            <div style="font-size:11px;font-weight:500;color:{TEXT_CAPTION};letter-spacing:0.02em;margin-top:2px;">Beauty NLP Analytics</div>
+        </div>
+        """)
+        render_html('<div class="nav-header-label">Navigation</div>')
 
         for page_name in PAGES.keys():
             is_active = st.session_state.get("current_page") == page_name

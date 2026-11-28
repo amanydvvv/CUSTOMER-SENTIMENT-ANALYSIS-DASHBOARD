@@ -52,7 +52,7 @@ def render_sentiment_pulse_pair(
     <div style="width:100%;box-sizing:border-box;display:grid;grid-template-columns:1.08fr 2.02fr;gap:14px;align-items:stretch;margin-bottom:4px;">
         <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};border-radius:12px;padding:18px 22px;box-shadow:{CARD_SHADOW};display:flex;flex-direction:column;justify-content:space-between;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                <span style="font-size:13.5px;font-weight:600;letter-spacing:-0.01em;color:{TEXT_PRIMARY};">Customer sentiment pulse</span>
+                <span style="font-size:13.5px;font-weight:600;letter-spacing:-0.01em;color:{TEXT_PRIMARY};">Sentiment pulse</span>
                 <span style="font-size:11.5px;color:{TEXT_CAPTION};font-variant-numeric:tabular-nums;">{total:,} reviews</span>
             </div>
             <div style="display:flex;justify-content:center;align-items:center;padding:6px 0;">

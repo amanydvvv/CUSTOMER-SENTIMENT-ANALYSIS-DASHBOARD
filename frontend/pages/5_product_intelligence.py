@@ -216,7 +216,7 @@ def render():
 
     render_page_header(
         title="Product feedback intelligence",
-        subtitle="Granular SKU-level customer sentiment, root-cause breakdowns, and purchase confidence analytics",
+        subtitle="Granular SKU-level sentiment, root-cause breakdowns, and purchase confidence analytics",
         badge_text="SKU drilldown",
     )
 

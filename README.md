@@ -1,4 +1,4 @@
-# Customer Sentiment Intelligence Dashboard
+# Sentiment Core — Beauty NLP Analytics
 
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
@@ -7,7 +7,7 @@
 [![DistilBERT](https://img.shields.io/badge/DistilBERT-Multilingual-FFD700.svg?logo=huggingface)](https://huggingface.co/lxyuan/distilbert-base-multilingual-cased-sentiments-student)
 [![Tests](https://img.shields.io/badge/Tests-60%20Passed-0B7250.svg)](./pytest.ini)
 
-A modular 3-tier NLP intelligence platform for customer sentiment classification, calibrated 3-class probability scoring, aspect-level pain-point extraction, and rating-vs-sentiment mismatch diagnostics. Built with **FastAPI**, **SQLite / SQLAlchemy**, **Scikit-Learn**, **HuggingFace DistilBERT**, **KeyBERT**, and **Streamlit**, trained and evaluated on **85,663** processed **Amazon All Beauty 2023** customer reviews with optional **Google Places API** store review analysis.
+A modular 3-tier NLP intelligence platform for beauty product sentiment classification, calibrated 3-class probability scoring, aspect-level pain-point extraction, and rating-vs-sentiment mismatch diagnostics. Built with **FastAPI**, **SQLite / SQLAlchemy**, **Scikit-Learn**, **HuggingFace DistilBERT**, **KeyBERT**, and **Streamlit**, trained and evaluated on **85,663** processed **Amazon All Beauty 2023** customer reviews with optional **Google Places API** store review analysis.
 
 ---
 
