@@ -777,9 +777,10 @@ PAGE_ICONS = {
 
 def _check_backend_status() -> bool:
     import urllib.request
+    from frontend.api_client import API_BASE_URL
     try:
-        req = urllib.request.Request("http://localhost:8000/health", headers={"User-Agent": "Streamlit"})
-        with urllib.request.urlopen(req, timeout=0.4) as res:
+        req = urllib.request.Request(f"{API_BASE_URL}/health", headers={"User-Agent": "Streamlit"})
+        with urllib.request.urlopen(req, timeout=1.0) as res:
             return res.status == 200
     except Exception:
         return False

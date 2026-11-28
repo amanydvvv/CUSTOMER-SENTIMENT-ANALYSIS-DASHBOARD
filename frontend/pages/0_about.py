@@ -251,7 +251,7 @@ def render():
                     <span style="font-family:'JetBrains Mono',monospace;font-size:11.5px;color:{ACCENT_DATA};font-weight:600;min-width:22px;padding-top:2px;">01</span>
                     <div>
                         <div style="color:{TEXT_PRIMARY};font-weight:600;font-size:13px;">Historical Pulse (Default)</div>
-                        <div style="color:{TEXT_MUTED};font-size:12px;line-height:1.4;">Global sentiment composition, vibe analytics, quarterly trends, mismatch detector, and review explorer.</div>
+                        <div style="color:{TEXT_MUTED};font-size:12px;line-height:1.4;">Global sentiment composition, vibe analytics, quarterly trends, aspect pain points, and review explorer.</div>
                     </div>
                 </div>
                 <div style="display:flex;gap:12px;align-items:flex-start;">

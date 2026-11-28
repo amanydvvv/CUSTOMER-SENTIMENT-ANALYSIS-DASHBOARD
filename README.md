@@ -123,7 +123,7 @@ Customer feedback datasets exhibit heavy positive skew (~70.6% positive vs. 8.2%
 
 | Navigation Route | Module | Key Capabilities |
 | :--- | :--- | :--- |
-| **Historical Pulse** *(Default)* | `frontend/pages/1_overview.py` | Filterable corpus KPIs, Sentiment Pulse ring, Purchase Confidence gauge, Aspect Friction donut, Quarterly Trajectory (`Volume` / `Positive %` / `3-Class Split`), Star Spread, Rating × Sentiment Mismatch inspector, and Review Feed |
+| **Historical Pulse** *(Default)* | `frontend/pages/1_overview.py` | Filterable corpus KPIs, Sentiment Pulse ring, Purchase Confidence gauge, Aspect Friction donut, Quarterly Trajectory (`Volume` / `Positive %` / `3-Class Split`), Star Spread, Root-Cause Remediation cards, and Review Feed |
 | **Live Inference** | `frontend/pages/2_live_prediction.py` | Quick preset pills, model selector (Balanced LR, DistilBERT, LinearSVC, Standard LR), calibrated 3-class probabilities bar, TF-IDF word attribution highlights, session history, and batch CSV scoring/export |
 | **Benchmark Zoo** | `frontend/pages/4_model_comparison.py` | Model comparison cards, full benchmark dataframe, latency comparison, Recall % / Raw Counts confusion matrices, and live Sample Inspector on the 20% held-out split |
 | **Product Insights** | `frontend/pages/5_product_intelligence.py` | SKU volume filter (`10+`, `50+`, `All SKUs`), complaint/rating sorting, ASIN drilldown, SKU timeline vs. verification split, root-cause remediation table, cross-SKU benchmarking, and CSV audit export |

@@ -334,7 +334,7 @@ def render():
                 score_pct=pos_pct,
                 total_reviews=total_reviews,
                 positive_count=pos_count,
-                height=215,
+                height=190,
                 show_pills=True,
             )
 
@@ -428,17 +428,17 @@ def render():
 
     with col_ptrend:
         with st.container(border=True, height="stretch", key="chart_card_prod_trend"):
-            pt_hdr, pt_ctrl = st.columns([0.95, 1.45], vertical_alignment="center")
-            with pt_hdr:
-                render_chart_card_header(title="SKU breakdown")
-            with pt_ctrl:
-                view_mode = st.segmented_control(
-                    "Product breakdown",
-                    options=["Sentiment Timeline", "Verified vs Unverified"],
-                    default="Sentiment Timeline",
-                    key=f"prod_extra_view_{selected_asin}",
-                    label_visibility="collapsed",
-                ) or "Sentiment Timeline"
+            render_chart_card_header(
+                title="SKU breakdown",
+                subtitle="Quarterly sentiment trajectory or buyer verification split",
+            )
+            view_mode = st.segmented_control(
+                "Product breakdown",
+                options=["Sentiment Timeline", "Verified vs Unverified"],
+                default="Sentiment Timeline",
+                key=f"prod_extra_view_{selected_asin}",
+                label_visibility="collapsed",
+            ) or "Sentiment Timeline"
 
             if view_mode == "Verified vs Unverified" and "verified_purchase" in product_df.columns:
                 ver_rows = []
@@ -459,8 +459,8 @@ def render():
                     fig_ver.add_trace(go.Bar(y=df_ver["Cohort"], x=df_ver["Negative"], name="Negative", orientation="h", marker_color=SEMANTIC_NEG))
                     fig_ver.update_layout(
                         barmode="stack",
-                        height=225,
-                        margin=dict(l=12, r=12, t=20, b=14),
+                        height=175,
+                        margin=dict(l=12, r=12, t=22, b=10),
                         paper_bgcolor="rgba(0,0,0,0)",
                         plot_bgcolor="rgba(0,0,0,0)",
                         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1, font=dict(color=TEXT_SECONDARY, size=10)),
@@ -483,15 +483,22 @@ def render():
                 )
                 pt_q["q_str"] = pt_q["date_dt"].astype(str)
                 fig_pt = go.Figure()
-                fig_pt.add_trace(go.Scatter(x=pt_q["q_str"], y=pt_q["positive"], mode="lines+markers", name="Positive", line=dict(color=SEMANTIC_POS, width=2.0), fill="tozeroy", fillcolor="rgba(11,114,80,0.08)"))
-                fig_pt.add_trace(go.Scatter(x=pt_q["q_str"], y=pt_q["negative"], mode="lines+markers", name="Negative", line=dict(color=SEMANTIC_NEG, width=2.0), fill="tozeroy", fillcolor="rgba(190,18,60,0.08)"))
+                fig_pt.add_trace(go.Scatter(x=pt_q["q_str"], y=pt_q["positive"], mode="lines+markers", name="Positive", line=dict(color=SEMANTIC_POS, width=2.0), marker=dict(size=4), fill="tozeroy", fillcolor="rgba(11,114,80,0.08)"))
+                fig_pt.add_trace(go.Scatter(x=pt_q["q_str"], y=pt_q["negative"], mode="lines+markers", name="Negative", line=dict(color=SEMANTIC_NEG, width=2.0), marker=dict(size=4), fill="tozeroy", fillcolor="rgba(190,18,60,0.08)"))
+                all_q = list(pt_q["q_str"])
+                if len(all_q) > 7:
+                    step = max(1, len(all_q) // 6)
+                    tick_vals = all_q[::step]
+                    if all_q[-1] not in tick_vals:
+                        tick_vals.append(all_q[-1])
+                    fig_pt.update_xaxes(tickmode="array", tickvals=tick_vals, ticktext=tick_vals)
                 fig_pt.update_layout(
-                    height=225,
-                    margin=dict(l=12, r=12, t=20, b=16),
+                    height=175,
+                    margin=dict(l=12, r=12, t=22, b=16),
                     paper_bgcolor="rgba(0,0,0,0)",
                     plot_bgcolor="rgba(0,0,0,0)",
                     legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1, font=dict(color=TEXT_SECONDARY, size=10)),
-                    xaxis=dict(showgrid=False, tickfont=dict(color=TEXT_MUTED, size=9.5)),
+                    xaxis=dict(showgrid=False, tickangle=0, tickfont=dict(color=TEXT_MUTED, size=10)),
                     yaxis=dict(showgrid=True, gridcolor=GRID_LINE, tickfont=dict(color=TEXT_MUTED, size=10)),
                 )
                 st.plotly_chart(fig_pt, width="stretch", config={"displayModeBar": False})

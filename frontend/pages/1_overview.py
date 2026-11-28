@@ -15,7 +15,6 @@ try:
     from frontend.components.review_feed import render_review_feed
     from frontend.components.pain_point_section import render_pain_point_section, analyze_negative_aspects
     from frontend.components.vibe_meter import render_purchase_meter, render_aspect_donut
-    from frontend.components.mismatch_section import render_mismatch_section
     from frontend.components.sentiment_pulse import render_sentiment_pulse_pair
     from frontend.theme import (
         BG_CARD,
@@ -38,7 +37,6 @@ except ImportError:
     from components.review_feed import render_review_feed
     from components.pain_point_section import render_pain_point_section, analyze_negative_aspects
     from components.vibe_meter import render_purchase_meter, render_aspect_donut
-    from components.mismatch_section import render_mismatch_section
     from components.sentiment_pulse import render_sentiment_pulse_pair
     from theme import (
         BG_CARD,
@@ -58,7 +56,7 @@ except ImportError:
 
 
 def _get_sentiment_metrics(df):
-    """Extract sentiment counts & non-duplicate rating/mismatch stats."""
+    """Extract sentiment counts and corpus rating/verification summary metrics."""
     total = len(df) if df is not None and not df.empty else 85663
     if df is not None and not df.empty and "sentiment" in df.columns:
         counts = df["sentiment"].astype(str).str.lower().value_counts().to_dict()
@@ -144,7 +142,7 @@ def _render_vibe_analytics(df, metrics):
                 score_pct=metrics["pct_pos"],
                 total_reviews=metrics["total"],
                 positive_count=metrics["pos"],
-                height=215,
+                height=190,
                 show_pills=True,
             )
 
@@ -420,10 +418,6 @@ def _render_corpus_overview_tab(df_raw):
 
     _render_vibe_analytics(df, metrics)
     _render_trajectory_and_ratings(df)
-    render_mismatch_section(df)
-
-    st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
-
     render_pain_point_section(df, key_prefix="hist")
 
     st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)

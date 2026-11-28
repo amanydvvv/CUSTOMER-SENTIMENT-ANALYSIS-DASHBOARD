@@ -50,26 +50,6 @@ def render_review_feed(df: pd.DataFrame, key_prefix: str = "feed"):
         subtitle="Filterable customer feedback mapped to automated aspect detection and recommended actions",
     )
 
-    col_sort, col_aspect, col_size = st.columns([1.5, 1.5, 1])
-
-    with col_sort:
-        sort_by = st.selectbox(
-            "Sort reviews",
-            ["Most Recent", "Highest Rating", "Lowest Rating", "Most Helpful", "Mismatch Cases Only"],
-            key=f"{key_prefix}_sort",
-        )
-
-    with col_aspect:
-        aspect_filter = st.selectbox(
-            "Filter aspect",
-            ["All Aspects", "Product Quality", "Delivery", "Packaging",
-             "Customer Service", "Price & Value", "Performance", "Usability & Application"],
-            key=f"{key_prefix}_aspect_filter",
-        )
-
-    with col_size:
-        page_size = st.selectbox("Reviews per page", [10, 25, 50], index=0, key=f"{key_prefix}_page_size")
-
     df_feed = df.copy()
     if "helpful_votes" not in df_feed.columns:
         df_feed["helpful_votes"] = 0
@@ -83,6 +63,30 @@ def render_review_feed(df: pd.DataFrame, key_prefix: str = "feed"):
         ((df_feed["rating"] >= 4.0) & (df_feed["sentiment"] == "negative")) |
         ((df_feed["rating"] <= 2.0) & (df_feed["sentiment"] == "positive"))
     )
+
+    sort_options = ["Most Recent", "Highest Rating", "Lowest Rating", "Most Helpful"]
+    if df_feed["is_mismatch"].any():
+        sort_options.append("Mismatch Cases Only")
+
+    col_sort, col_aspect, col_size = st.columns([1.5, 1.5, 1])
+
+    with col_sort:
+        sort_by = st.selectbox(
+            "Sort reviews",
+            sort_options,
+            key=f"{key_prefix}_sort",
+        )
+
+    with col_aspect:
+        aspect_filter = st.selectbox(
+            "Filter aspect",
+            ["All Aspects", "Product Quality", "Delivery", "Packaging",
+             "Customer Service", "Price & Value", "Performance", "Usability & Application"],
+            key=f"{key_prefix}_aspect_filter",
+        )
+
+    with col_size:
+        page_size = st.selectbox("Reviews per page", [10, 25, 50], index=0, key=f"{key_prefix}_page_size")
 
     if sort_by == "Highest Rating":
         df_feed = df_feed.sort_values(by="rating", ascending=False)

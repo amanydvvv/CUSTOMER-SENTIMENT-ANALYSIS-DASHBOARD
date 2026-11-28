@@ -84,7 +84,7 @@ def render_purchase_meter(
     total_reviews: int,
     positive_count: int,
     distribution: dict = None,
-    height: int = 215,
+    height: int = 190,
     show_pills: bool = True,
 ):
     """Render a semicircular Purchase Confidence Meter gauge."""
@@ -142,7 +142,7 @@ def render_purchase_meter(
     fig.update_layout(
         showlegend=False,
         height=height,
-        margin=dict(l=10, r=10, t=6, b=0),
+        margin=dict(l=10, r=10, t=2, b=0),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         annotations=[
@@ -168,7 +168,7 @@ def render_purchase_meter(
     if show_pills:
         pills_html = (
             "<div style='display:flex;justify-content:center;gap:6px;flex-wrap:wrap;"
-            "margin-top:-12px;margin-bottom:8px;'>"
+            "margin-top:-14px;margin-bottom:6px;'>"
             f"<span style='background:{BG_SOFT_FILL};border:1px solid {BORDER_SUBTLE};"
             f"color:{TEXT_SECONDARY};font-size:11px;font-weight:500;padding:3px 9px;border-radius:6px;font-variant-numeric:tabular-nums;'>"
             f"<span style='color:{_AVOID_COLOR};'>●</span> Avoid {avoid_v:.0f}%</span>"

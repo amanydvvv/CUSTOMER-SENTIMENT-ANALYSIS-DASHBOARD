@@ -113,7 +113,7 @@ def _render_benchmark_tab(eval_data):
             "Macro Precision": f"{item.get('macro_precision', item.get('precision', 0.0)) * 100:.2f}%",
             "Macro F1": f"{item.get('macro_f1', item.get('f1', 0.0)):.4f}",
             "Weighted F1": f"{item.get('weighted_f1', 0.0):.4f}",
-            "Batch Latency": f"{item.get('latency', 0.0) * 1000:.3f} ms/sample",
+            "Batch Latency": f"{item.get('latency', 0.0) * 1000:.3f} µs/sample",
         }
         for item in eval_data
     ])
@@ -132,7 +132,7 @@ def _render_benchmark_tab(eval_data):
             "Macro Precision": item.get("macro_precision", item.get("precision", 0.0)) * 100,
             "Macro F1 (%)": item.get("macro_f1", item.get("f1", 0.0)) * 100,
             "Weighted F1 (%)": item.get("weighted_f1", 0.0) * 100,
-            "Latency (ms)": item.get("latency", 0.0) * 1000,
+            "Latency (µs)": item.get("latency", 0.0) * 1000,
         }
         for item in eval_data
     ])
@@ -170,7 +170,7 @@ def _render_benchmark_tab(eval_data):
     with col_lat:
         with st.container(border=True, height="stretch", key="chart_card_bz_lat"):
             render_chart_card_header(
-                title="Inference latency (ms / review)",
+                title="Inference latency (µs / review)",
                 subtitle="Lower values indicate higher throughput",
             )
             lat_colors = [
@@ -179,20 +179,20 @@ def _render_benchmark_tab(eval_data):
             ]
             fig_lat = go.Figure(data=[go.Bar(
                 y=df_chart["Model"],
-                x=df_chart["Latency (ms)"],
+                x=df_chart["Latency (µs)"],
                 orientation="h",
                 marker_color=lat_colors,
-                text=df_chart["Latency (ms)"].apply(lambda v: f"{v:.3f} ms"),
+                text=df_chart["Latency (µs)"].apply(lambda v: f"{v:.3f} µs"),
                 textposition="outside",
                 textfont=dict(color=TEXT_PRIMARY, size=10.5),
             )])
             fig_lat.update_layout(
                 height=280,
-                margin=dict(l=10, r=55, t=28, b=10),
+                margin=dict(l=10, r=24, t=28, b=10),
                 paper_bgcolor="rgba(0,0,0,0)",
                 plot_bgcolor="rgba(0,0,0,0)",
                 yaxis=dict(autorange="reversed", tickfont=dict(color=TEXT_PRIMARY, size=10.5)),
-                xaxis=dict(showgrid=True, gridcolor=GRID_LINE, tickfont=dict(color=TEXT_MUTED), range=[0, max(df_chart["Latency (ms)"].max() * 1.35, 0.25)]),
+                xaxis=dict(showgrid=True, gridcolor=GRID_LINE, tickfont=dict(color=TEXT_MUTED), range=[0, max(df_chart["Latency (µs)"].max() * 1.65, 0.32)]),
             )
             st.plotly_chart(fig_lat, width="stretch", config={"displayModeBar": False})
 
