@@ -1,55 +1,62 @@
 """
 theme.py
 ────────
-Centralized Crisp Alabaster & Editorial Cobalt design tokens for Sentiment Core — Beauty NLP Analytics.
-All foreground/background pairs are mathematically verified for WCAG 2.2 AA (>= 4.65:1 contrast)
-while keeping a calm surface hierarchy (Canvas -> Mist Sidebar -> Elevated Card -> Soft Recessed Fill).
+Centralized Warm Stone Linen & Editorial Espresso design tokens for Sentiment Core — Beauty NLP Analytics.
+All foreground/background pairs are verified for WCAG 2.2 AA (>= 4.56:1 contrast across white sheets,
+warm-stone rails, and soft inset fills).
 """
 
-# ── 1. Architectural Alabaster & Slate Surfaces ──────────────────────────────
-BG_APP = "#F8FAFC"        # Luminous cool alabaster canvas
-BG_SIDEBAR = "#F1F4F8"    # Whisper-cool mist sidebar
-BG_CARD = "#FFFFFF"       # Crisp elevated sheet
-BG_SOFT_FILL = "#F4F6FA"  # Borderless recessed data tile
-BG_INSET = "#EAEEF4"      # Recessed segmented track / bar background
-BG_HOVER = "#E6ECF5"      # Tactile fine-pointer hover wash
+# ── 1. Warm Stone Linen & Paper White Surfaces ────────────────────────────────
+BG_SHELL = "#F6F4F0"        # Outer window canvas & warm cream telemetry rails
+BG_SIDEBAR = "#F6F4F0"      # Seamless warm-stone navigation rail
+BG_APP = "#FFFFFF"          # Elevated inset crisp paper workspace sheet
+BG_CARD = "#FFFFFF"         # Chart containers & unified editorial feed sheets
+BG_SOFT_FILL = "#F6F4F0"    # Borderless warm recessed data tile
+BG_INSET = "#EDE9E2"        # Segmented control track / progress track
+BG_ACTIVE_NAV = "#EAE5DC"   # Flat warm sand active navigation pill
+BG_HOVER = "#E7E2D9"        # Tactile fine-pointer hover wash
 
-BORDER_SUBTLE = "#E2E8F0"
-BORDER_STRONG = "#CBD5E1"
-GRID_LINE = "rgba(15, 23, 42, 0.06)"
-DIVIDER_HAIRLINE = "rgba(15, 23, 42, 0.06)"
-CARD_SHADOW = "0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.02)"
-ELEVATED_PILL_SHADOW = "0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 1px rgba(15, 23, 42, 0.04)"
+BORDER_SUBTLE = "#EAE6E0"
+BORDER_STRONG = "#D6D0C6"
+BORDER_INPUT = "#928B80"    # WCAG 2.2 SC 1.4.11 UI control boundary (>= 3.07:1 on card/soft fill)
+DIVIDER_FEED = "#EFECE7"
+GRID_LINE = "rgba(25, 24, 23, 0.06)"
+DIVIDER_HAIRLINE = "rgba(25, 24, 23, 0.08)"
+CARD_SHADOW = "none"
+ELEVATED_PILL_SHADOW = "0 1px 2px rgba(25, 24, 23, 0.06)"
 
-# ── 2. Deep Slate Ink Typography (WCAG 2.2 AA verified) ──────────────────────
-TEXT_PRIMARY = "#0F172A"    # Deep architectural slate-ink (17.8:1 on card)
-TEXT_SECONDARY = "#334155"  # Editorial charcoal slate (10.3:1 on card)
-TEXT_MUTED = "#475569"      # Scannable labels, chart ticks, table headers (6.5:1 on inset)
-TEXT_CAPTION = "#566478"    # Timestamps, ASIN IDs, helper text (>= 5.1:1 on inset)
+# ── 2. Espresso Charcoal Typography (WCAG 2.2 AA verified) ───────────────────
+TEXT_PRIMARY = "#191817"    # Deep editorial espresso ink (17.73:1 on card)
+TEXT_SECONDARY = "#3F3C37"  # Warm charcoal body copy (10.98:1 on card)
+TEXT_MUTED = "#545049"      # Scannable labels, chart ticks, serif units (8.01:1 on card)
+TEXT_CAPTION = "#5E5950"    # Timestamps, ASIN IDs, inset labels (6.95:1 on card, 5.75:1 on inset)
 
-# ── 3. Interactive Brand Accent (Editorial Cobalt) ───────────────────────────
-ACCENT_PRIMARY = "#1D4ED8"
-ACCENT_PRIMARY_HOVER = "#1E40AF"
-ACCENT_DATA = "#2563EB"
-ACCENT_DATA_SOFT = "#EFF6FF"
-ACCENT_DATA_BORDER = "#BFDBFE"
+# ── 3. Interactive & Editorial Accents ───────────────────────────────────────
+ACCENT_PRIMARY = "#191817"
+ACCENT_PRIMARY_HOVER = "#2E2B28"
+ACCENT_KEYCAP = "#F5B04C"         # Tactile amber keycap highlight (#191817 ink = 9.45:1)
+ACCENT_KEYCAP_BORDER = "#191817"
+ACCENT_DATA = "#5B44B8"           # Muted editorial plum for progress / subtle metadata
+ACCENT_DATA_SOFT = "#F3F0FB"
+ACCENT_DATA_BORDER = "#D9D0F4"
+ACCENT_PROGRESS = "#5B44B8"
 
-# ── 4. Calibrated Modern Semantic Palette (WCAG 2.2 AA >= 4.7:1) ─────────────
-SEMANTIC_POS = "#0B7250"         # Refined emerald jade
-SEMANTIC_POS_SOFT = "#ECFDF5"
-SEMANTIC_POS_BORDER = "#A7F3D0"
+# ── 4. Harmonized Earthy Semantic Palette (WCAG 2.2 AA >= 5.0:1) ─────────────
+SEMANTIC_POS = "#1E6B50"          # Botanical forest sage
+SEMANTIC_POS_SOFT = "#EDF6F2"
+SEMANTIC_POS_BORDER = "#B7DEC9"
 
-SEMANTIC_NEG = "#BE123C"         # Refined crimson rose
-SEMANTIC_NEG_SOFT = "#FFF1F2"
-SEMANTIC_NEG_BORDER = "#FECDD3"
+SEMANTIC_NEG = "#B23333"          # Muted terracotta crimson
+SEMANTIC_NEG_SOFT = "#FCF0F0"
+SEMANTIC_NEG_BORDER = "#F2C2C2"
 
-SEMANTIC_NEU = "#A14B08"         # Rich warm amber
-SEMANTIC_NEU_SOFT = "#FFFBEB"
-SEMANTIC_NEU_BORDER = "#FDE68A"
+SEMANTIC_NEU = "#94510C"          # Warm honey ochre
+SEMANTIC_NEU_SOFT = "#FDF6E7"
+SEMANTIC_NEU_BORDER = "#F3D99E"
 
-SEMANTIC_TOP_TIER = "#065F46"    # Deep pine emerald
-SEMANTIC_TOP_TIER_SOFT = "#E6F7F0"
-SEMANTIC_TOP_TIER_BORDER = "#99E2C8"
+SEMANTIC_TOP_TIER = "#14533E"     # Deep botanical pine
+SEMANTIC_TOP_TIER_SOFT = "#E7F3EE"
+SEMANTIC_TOP_TIER_BORDER = "#A3D6C1"
 
 # ── 5. Harmonized Light-Mode Chart Palettes ──────────────────────────────────
 PLOTLY_COLORWAY = [
@@ -57,54 +64,54 @@ PLOTLY_COLORWAY = [
     SEMANTIC_POS,
     SEMANTIC_NEU,
     SEMANTIC_NEG,
-    "#3B82F6",
-    TEXT_MUTED,
-    "#818CF8",
+    "#6E675E",
+    ACCENT_DATA,
+    "#B8B0A4",
 ]
 
 STAR_COLORS = {
     "5 ★": SEMANTIC_POS,
-    "4 ★": "#10966B",
+    "4 ★": "#45886F",
     "3 ★": SEMANTIC_NEU,
-    "2 ★": "#D9485F",
+    "2 ★": "#C45D47",
     "1 ★": SEMANTIC_NEG,
 }
 
-# Smooth cobalt-to-periwinkle ramp highlighting dominant aspect without clashing
+# Warm Espresso-to-Sandstone tonal ramp highlighting dominant aspect without clashing
 ASPECT_DONUT_PALETTE = [
-    "#1D4ED8",
-    "#3B82F6",
-    "#60A5FA",
-    "#818CF8",
-    "#A5B4FC",
-    "#C7D2FE",
-    "#DBEAFE",
-    "#EFF6FF",
+    "#191817",
+    "#3F3A34",
+    "#665F56",
+    "#8B8378",
+    "#ADA59A",
+    "#CCC6BC",
+    "#E3DFD7",
+    "#F2EFE9",
 ]
 
 NEGATIVE_SEVERITY_SCALE = [
-    "#BE123C",
-    "#CF2D53",
-    "#DF4D6D",
-    "#C86B7F",
-    "#9E7C87",
-    "#7D8393",
-    "#64748B",
+    "#B23333",
+    "#BE4A44",
+    "#C6635A",
+    "#A8746D",
+    "#8B7D78",
+    "#756F68",
+    "#635E56",
 ]
 
 BENCHMARK_METRIC_COLORS = [
-    "#94A3B8",     # Accuracy (baseline reference)
-    SEMANTIC_POS,  # Macro Recall (decisive metric)
-    ACCENT_PRIMARY,  # Macro Precision
-    "#6366F1",     # Macro F1
-    "#CBD5E1",     # Weighted F1
+    "#9E978D",      # Accuracy (baseline reference)
+    SEMANTIC_POS,   # Macro Recall (decisive metric)
+    ACCENT_PRIMARY, # Macro Precision
+    SEMANTIC_NEU,   # Macro F1
+    "#D6D0C6",      # Weighted F1
 ]
 
-# Luminous sage scale preserving >9:1 ink readability inside confusion matrices
+# Warm paper-to-botanical-sage scale preserving >9:1 ink readability inside matrices
 CONFUSION_COLORSCALE = [
-    [0.0, "#F4F6FA"],
-    [0.5, "#BFEAD9"],
-    [1.0, "#5CD4A5"],
+    [0.0, "#F6F4F0"],
+    [0.5, "#C8E6D8"],
+    [1.0, "#5BB591"],
 ]
 
 _SENTIMENT_STYLES = {

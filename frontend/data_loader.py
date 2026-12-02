@@ -60,14 +60,10 @@ def load_historical_dataset(sample_limit: int = None) -> pd.DataFrame:
             "review_id": str,
             "text": str,
             "title": str,
-            "rating": float,
             "product": str,
             "category": str,
             "price": str,
             "date": str,
-            "helpful_votes": int,
-            "verified_purchase": bool,
-            "sentiment": str,
             "clean_text": str,
             "source": str,
         }
@@ -81,7 +77,12 @@ def load_historical_dataset(sample_limit: int = None) -> pd.DataFrame:
     df["title"] = df["title"].fillna("")
     df["rating"] = pd.to_numeric(df["rating"], errors="coerce").fillna(5.0)
     df["helpful_votes"] = pd.to_numeric(df["helpful_votes"], errors="coerce").fillna(0).astype(int)
-    df["verified_purchase"] = df["verified_purchase"].fillna(False).astype(bool)
+    df["verified_purchase"] = (
+        df["verified_purchase"]
+        .map({True: True, False: False, "True": True, "False": False, "true": True, "false": False, 1: True, 0: False})
+        .fillna(False)
+        .astype(bool)
+    )
     df["product"] = df["product"].fillna("Unknown")
     df["sentiment"] = df["sentiment"].fillna("neutral").str.lower()
     df["date_dt"] = pd.to_datetime(df["date"], errors="coerce")
@@ -95,31 +96,43 @@ def filter_dataset(
     selected_ratings=None,
     selected_sentiments=None,
     verified_only=False,
-    search_query: str = ""
+    search_query: str = "",
+    date_from=None,
+    date_to=None,
 ) -> pd.DataFrame:
-    """Apply interactive filters to the dataset."""
+    """Apply interactive filters to the dataset safely (literal search + optional date bounds)."""
     filtered = df
 
     if selected_products and "All" not in selected_products:
         filtered = filtered[filtered["product"].isin(selected_products)]
 
     if selected_ratings and "All" not in selected_ratings:
-        numeric_ratings = [float(r) for r in selected_ratings if str(r).replace(".", "", 1).isdigit()]
+        numeric_ratings = [
+            float(str(r).replace("★", "").strip())
+            for r in selected_ratings
+            if str(r).replace("★", "").strip().replace(".", "", 1).isdigit()
+        ]
         if numeric_ratings:
             filtered = filtered[filtered["rating"].isin(numeric_ratings)]
 
     if selected_sentiments and "All" not in selected_sentiments:
-        clean_sents = [s.lower() for s in selected_sentiments]
+        clean_sents = [str(s).lower() for s in selected_sentiments]
         filtered = filtered[filtered["sentiment"].isin(clean_sents)]
 
     if verified_only:
         filtered = filtered[filtered["verified_purchase"] == True]
 
+    if "date_dt" in filtered.columns:
+        if date_from is not None:
+            filtered = filtered[filtered["date_dt"] >= pd.Timestamp(date_from)]
+        if date_to is not None:
+            filtered = filtered[filtered["date_dt"] <= pd.Timestamp(date_to) + pd.Timedelta(days=1) - pd.Timedelta(seconds=1)]
+
     if search_query and search_query.strip():
         q = search_query.strip().lower()
         filtered = filtered[
-            filtered["text"].str.lower().str.contains(q, na=False) |
-            filtered["title"].str.lower().str.contains(q, na=False)
+            filtered["text"].str.lower().str.contains(q, na=False, regex=False) |
+            filtered["title"].str.lower().str.contains(q, na=False, regex=False)
         ]
 
     return filtered

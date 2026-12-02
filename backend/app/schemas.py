@@ -8,9 +8,10 @@ class ReviewCreate(BaseModel):
     product: Optional[str] = None
     model_name: Optional[str] = None
     model: Optional[str] = None
+    persist: bool = True
 
     def get_model(self) -> str:
-        return self.model or self.model_name or "linearsvc"
+        return self.model or self.model_name or "balanced_logistic_regression"
 
 
 class PredictionResponse(BaseModel):
@@ -27,6 +28,7 @@ class BatchPredictRequest(BaseModel):
     model: Optional[str] = "balanced_logistic_regression"
     model_name: Optional[str] = None
     product: Optional[str] = None
+    persist: bool = True
 
     def get_model(self) -> str:
         return self.model_name or self.model or "balanced_logistic_regression"
@@ -38,6 +40,39 @@ class BatchPredictionItem(BaseModel):
     sentiment: str
     confidence: Optional[float] = None
     model_used: str
+
+
+class ComparePredictRequest(BaseModel):
+    text: str
+    include_distilbert: bool = False
+    product: Optional[str] = None
+    persist: bool = False
+
+
+class ModelPredictionItem(BaseModel):
+    model_name: str
+    display_name: str
+    sentiment: str
+    confidence: Optional[float] = None
+    class_probabilities: Optional[Dict[str, float]] = None
+    role: str
+    available: bool = True
+    error: Optional[str] = None
+
+
+class ComparePredictResponse(BaseModel):
+    review_id: Optional[int] = None
+    primary_model: str = "balanced_logistic_regression"
+    primary_sentiment: str
+    primary_confidence: Optional[float] = None
+    class_probabilities: Optional[Dict[str, float]] = None
+    consensus_count: int
+    total_compared: int
+    models_diverged: bool
+    imbalance_catch: bool
+    clean_text: str
+    latency_ms: float
+    models: List[ModelPredictionItem]
 
 
 class ReviewResponse(BaseModel):

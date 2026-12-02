@@ -54,12 +54,12 @@ def render_mismatch_section(df: pd.DataFrame):
     under_share = 100.0 - over_share
 
     render_html(f"""
-    <div style="width:100%;box-sizing:border-box;background:{BG_CARD};border:1px solid {BORDER_SUBTLE};border-radius:12px;padding:18px 20px;margin-bottom:12px;box-shadow:{CARD_SHADOW};">
+    <div style="width:100%;box-sizing:border-box;background:{BG_CARD};border:1px solid {BORDER_SUBTLE};border-radius:14px;padding:18px 20px;margin-bottom:12px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;flex-wrap:wrap;gap:8px;">
             <span style="font-size:13.5px;font-weight:600;color:{TEXT_PRIMARY};letter-spacing:-0.01em;">
                 Rating × sentiment mismatch
             </span>
-            <span style="font-size:11px;color:{SEMANTIC_NEU};background:{SEMANTIC_NEU_SOFT};padding:3px 9px;border-radius:6px;border:1px solid {SEMANTIC_NEU_BORDER};font-weight:600;font-variant-numeric:tabular-nums;">
+            <span style="font-size:11.5px;color:{SEMANTIC_NEU};font-weight:600;font-variant-numeric:tabular-nums;">
                 {total_mismatches:,} discrepancies ({mismatch_rate:.2f}%)
             </span>
         </div>
@@ -73,30 +73,30 @@ def render_mismatch_section(df: pd.DataFrame):
         </div>
 
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
-            <div style="background:{BG_SOFT_FILL};box-shadow:inset 3px 0 0 0 {SEMANTIC_NEG};border-radius:8px;padding:14px 16px;">
+            <div style="background:{BG_SOFT_FILL};border-radius:10px;padding:14px 16px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;">
                     <span style="font-size:11px;color:{SEMANTIC_NEG};text-transform:uppercase;font-weight:600;letter-spacing:0.04em;">4–5★ + Negative text</span>
                     <span style="font-size:11.5px;color:{TEXT_MUTED};font-family:'JetBrains Mono',monospace;font-weight:600;">{over_share:.1f}%</span>
                 </div>
-                <div style="font-size:22px;font-weight:700;color:{TEXT_PRIMARY};margin:4px 0 3px;font-variant-numeric:tabular-nums;">{len(over_rated):,} reviews</div>
+                <div class="font-serif-num" style="font-size:23px;font-weight:500;color:{TEXT_PRIMARY};margin:4px 0 3px;">{len(over_rated):,} <span style="font-size:12.5px;font-family:'Inter',sans-serif;color:{TEXT_MUTED};">reviews</span></div>
                 <div style="font-size:11.5px;color:{TEXT_MUTED};line-height:1.4;">
                     Customers gave high star ratings yet detailed serious complaints in text.
                 </div>
             </div>
-            <div style="background:{BG_SOFT_FILL};box-shadow:inset 3px 0 0 0 {SEMANTIC_POS};border-radius:8px;padding:14px 16px;">
+            <div style="background:{BG_SOFT_FILL};border-radius:10px;padding:14px 16px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;">
                     <span style="font-size:11px;color:{SEMANTIC_POS};text-transform:uppercase;font-weight:600;letter-spacing:0.04em;">1–2★ + Positive text</span>
                     <span style="font-size:11.5px;color:{TEXT_MUTED};font-family:'JetBrains Mono',monospace;font-weight:600;">{under_share:.1f}%</span>
                 </div>
-                <div style="font-size:22px;font-weight:700;color:{TEXT_PRIMARY};margin:4px 0 3px;font-variant-numeric:tabular-nums;">{len(under_rated):,} reviews</div>
+                <div class="font-serif-num" style="font-size:23px;font-weight:500;color:{TEXT_PRIMARY};margin:4px 0 3px;">{len(under_rated):,} <span style="font-size:12.5px;font-family:'Inter',sans-serif;color:{TEXT_MUTED};">reviews</span></div>
                 <div style="font-size:11.5px;color:{TEXT_MUTED};line-height:1.4;">
                     Customers selected low stars despite expressing positive product sentiment.
                 </div>
             </div>
         </div>
 
-        <div style="background:{BG_SOFT_FILL};border-left:2.5px solid {ACCENT_DATA};border-radius:6px;padding:10px 14px;font-size:12px;color:{TEXT_SECONDARY};line-height:1.45;">
-            <b style="color:{TEXT_PRIMARY};">Diagnostic value:</b> Surfaces hidden product friction masked by inflated star averages.
+        <div style="font-size:11.5px;color:{TEXT_MUTED};line-height:1.45;">
+            Diagnostic value: surfaces hidden product friction masked by inflated star averages.
         </div>
     </div>
     """)

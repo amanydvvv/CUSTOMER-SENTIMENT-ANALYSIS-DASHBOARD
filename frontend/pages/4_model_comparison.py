@@ -14,7 +14,16 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-from frontend.ui_utils import render_html, render_page_header, render_chart_card_header, render_section_heading
+from frontend.ui_utils import (
+    render_html,
+    render_chart_card_header,
+    render_section_heading,
+    render_eyebrow_bar,
+    render_batch_skeleton,
+    clean_display_snippet,
+    editorial_feed_row_html,
+    wrap_editorial_feed_sheet,
+)
 from frontend.api_client import load_model_metrics
 from frontend.data_loader import load_eval_results
 from frontend.unseen_review_loader import load_unseen_reviews
@@ -23,13 +32,13 @@ from frontend.theme import (
     BG_CARD,
     BG_SOFT_FILL,
     BORDER_SUBTLE,
+    DIVIDER_FEED,
     GRID_LINE,
-    CARD_SHADOW,
     TEXT_PRIMARY,
     TEXT_SECONDARY,
     TEXT_MUTED,
     TEXT_CAPTION,
-    ACCENT_DATA,
+    ACCENT_PRIMARY,
     SEMANTIC_POS,
     SEMANTIC_POS_SOFT,
     SEMANTIC_POS_BORDER,
@@ -57,45 +66,44 @@ def _render_benchmark_tab(eval_data):
         raw_name = item["model_name"]
         m_name, accent, tag, is_prod = CARD_META.get(raw_name, (raw_name, TEXT_MUTED, "Evaluated", False))
         card_border = (
-            f"border:1px solid {SEMANTIC_POS_BORDER};box-shadow:inset 0 2.5px 0 0 {SEMANTIC_POS}, {CARD_SHADOW};"
-            if is_prod else f"border:1px solid {BORDER_SUBTLE};box-shadow:{CARD_SHADOW};"
+            f"border:1px solid {SEMANTIC_POS_BORDER};"
+            if is_prod else f"border:1px solid {BORDER_SUBTLE};"
         )
-        tag_style = (
-            f"background:{SEMANTIC_POS_SOFT};border:1px solid {SEMANTIC_POS_BORDER};color:{SEMANTIC_POS};"
-            if is_prod else f"background:{BG_SOFT_FILL};border:1px solid {BORDER_SUBTLE};color:{TEXT_SECONDARY};"
+        tag_html = (
+            f'<span style="background:{SEMANTIC_POS_SOFT};color:{SEMANTIC_POS};font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:5px;white-space:nowrap;flex-shrink:0;">{tag}</span>'
+            if is_prod
+            else f'<span style="color:{TEXT_CAPTION};font-size:11px;font-weight:500;white-space:nowrap;flex-shrink:0;">{tag}</span>'
         )
 
         cards_html.append(f"""
-        <div style="background:{BG_CARD};{card_border}border-radius:12px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;">
+        <div style="background:{BG_CARD};{card_border}border-radius:14px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;gap:8px;">
                 <span style="font-size:13px;font-weight:600;color:{TEXT_PRIMARY};letter-spacing:-0.01em;line-height:1.3;">
                     {m_name}
                 </span>
-                <span style="{tag_style}font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:5px;white-space:nowrap;flex-shrink:0;">
-                    {tag}
-                </span>
+                {tag_html}
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-                <div style="background:{BG_SOFT_FILL};padding:11px 12px;border-radius:8px;">
+                <div style="background:{BG_SOFT_FILL};padding:11px 12px;border-radius:10px;">
                     <div style="font-size:10px;color:{TEXT_MUTED};text-transform:uppercase;font-weight:600;letter-spacing:0.04em;">Accuracy</div>
-                    <div style="font-size:21px;font-weight:700;color:{TEXT_PRIMARY};font-variant-numeric:tabular-nums;margin-top:2px;">{item['accuracy'] * 100:.2f}%</div>
+                    <div class="font-serif-num" style="font-size:23px;font-weight:500;color:{TEXT_PRIMARY};margin-top:2px;">{item['accuracy'] * 100:.2f}%</div>
                 </div>
-                <div style="background:{BG_SOFT_FILL};padding:11px 12px;border-radius:8px;">
+                <div style="background:{BG_SOFT_FILL};padding:11px 12px;border-radius:10px;">
                     <div style="font-size:10px;color:{accent if is_prod else TEXT_MUTED};text-transform:uppercase;font-weight:700;letter-spacing:0.04em;">Macro Recall</div>
-                    <div style="font-size:21px;font-weight:700;color:{TEXT_PRIMARY};font-variant-numeric:tabular-nums;margin-top:2px;">{item.get('macro_recall', item.get('recall', 0.0)) * 100:.2f}%</div>
+                    <div class="font-serif-num" style="font-size:23px;font-weight:500;color:{TEXT_PRIMARY};margin-top:2px;">{item.get('macro_recall', item.get('recall', 0.0)) * 100:.2f}%</div>
                 </div>
             </div>
         </div>
         """)
 
     render_html(f"""
-    <div style="width:100%;box-sizing:border-box;display:grid;grid-template-columns:repeat({len(eval_data)}, 1fr);gap:12px;align-items:stretch;margin-bottom:12px;">
+    <div class="bench-grid-3">
         {"".join(cards_html)}
     </div>
     """)
 
     render_html(f"""
-    <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};box-shadow:{CARD_SHADOW};border-radius:10px;padding:14px 18px;margin:2px 0 14px;">
+    <div style="background:{BG_SOFT_FILL};border-radius:12px;padding:14px 18px;margin:2px 0 14px;">
         <div style="font-size:11px;font-weight:600;color:{SEMANTIC_POS};margin-bottom:4px;text-transform:uppercase;letter-spacing:0.05em;">
             Evaluation rationale · Macro vs. weighted metrics
         </div>
@@ -151,18 +159,16 @@ def _render_benchmark_tab(eval_data):
                     x=df_chart["Model"],
                     y=df_chart[m_col],
                     marker_color=m_hex,
-                    text=df_chart[m_col].apply(lambda v: f"{v:.1f}%"),
-                    textposition="outside",
-                    textfont=dict(size=9.5, color=TEXT_SECONDARY),
+                    hovertemplate="<b>%{x}</b><br>%{fullData.name}: %{y:.2f}%<extra></extra>",
                 ))
             fig_multi.update_layout(
                 barmode="group",
-                height=280,
-                margin=dict(l=12, r=12, t=28, b=10),
+                height=270,
+                margin=dict(l=12, r=12, t=34, b=10),
                 paper_bgcolor="rgba(0,0,0,0)",
                 plot_bgcolor="rgba(0,0,0,0)",
                 legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="center", x=0.5, font=dict(color=TEXT_SECONDARY, size=10)),
-                yaxis=dict(range=[0, 102], showgrid=True, gridcolor=GRID_LINE, tickfont=dict(color=TEXT_MUTED)),
+                yaxis=dict(range=[0, 100], showgrid=True, gridcolor=GRID_LINE, tickfont=dict(color=TEXT_MUTED)),
                 xaxis=dict(tickfont=dict(color=TEXT_PRIMARY, size=11)),
             )
             st.plotly_chart(fig_multi, width="stretch", config={"displayModeBar": False})
@@ -174,7 +180,7 @@ def _render_benchmark_tab(eval_data):
                 subtitle="Lower values indicate higher throughput",
             )
             lat_colors = [
-                SEMANTIC_POS if r_name == "balanced_logistic_regression" else ACCENT_DATA
+                SEMANTIC_POS if r_name == "balanced_logistic_regression" else "#9E978D"
                 for r_name in df_chart["raw_name"]
             ]
             fig_lat = go.Figure(data=[go.Bar(
@@ -187,8 +193,8 @@ def _render_benchmark_tab(eval_data):
                 textfont=dict(color=TEXT_PRIMARY, size=10.5),
             )])
             fig_lat.update_layout(
-                height=280,
-                margin=dict(l=10, r=24, t=28, b=10),
+                height=270,
+                margin=dict(l=10, r=24, t=34, b=10),
                 paper_bgcolor="rgba(0,0,0,0)",
                 plot_bgcolor="rgba(0,0,0,0)",
                 yaxis=dict(autorange="reversed", tickfont=dict(color=TEXT_PRIMARY, size=10.5)),
@@ -281,8 +287,11 @@ def _render_sample_inspector_tab():
     with col_n:
         n_samples = st.selectbox("Sample size", [50, 100, 200], index=1, key="unseen_n_samples_bz")
 
-    with st.spinner("Running inference on held-out test split..."):
-        df_unseen = load_unseen_reviews(n_samples=n_samples, model_name=model_choice)
+    insp_slot = st.empty()
+    with insp_slot:
+        render_batch_skeleton()
+    df_unseen = load_unseen_reviews(n_samples=n_samples, model_name=model_choice)
+    insp_slot.empty()
 
     if df_unseen.empty:
         st.error("Could not load held-out reviews. Ensure model artifacts exist in backend/models/.")
@@ -296,25 +305,25 @@ def _render_sample_inspector_tab():
     agreement = (df_unseen["sentiment"] == df_unseen["label_sentiment"]).sum() / total_u * 100
 
     render_html(f"""
-    <div style="width:100%;box-sizing:border-box;display:grid;grid-template-columns:repeat(4, 1fr);gap:12px;margin-bottom:14px;">
-        <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};box-shadow:{CARD_SHADOW};border-radius:10px;padding:14px 16px;">
+    <div class="kpi-grid-4">
+        <div style="background:{BG_SOFT_FILL};border-radius:12px;padding:14px 16px;">
             <div style="font-size:10px;color:{TEXT_MUTED};font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Evaluated sample</div>
-            <div style="font-size:22px;font-weight:700;color:{TEXT_PRIMARY};font-variant-numeric:tabular-nums;margin:3px 0 2px;">{total_u:,}</div>
+            <div class="font-serif-num" style="font-size:25px;font-weight:500;color:{TEXT_PRIMARY};margin:3px 0 2px;">{total_u:,}</div>
             <div style="font-size:11px;color:{TEXT_CAPTION};">Held-out test records</div>
         </div>
-        <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};box-shadow:{CARD_SHADOW};border-radius:10px;padding:14px 16px;">
-            <div style="font-size:10px;color:{ACCENT_DATA};font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Star agreement</div>
-            <div style="font-size:22px;font-weight:700;color:{TEXT_PRIMARY};font-variant-numeric:tabular-nums;margin:3px 0 2px;">{agreement:.1f}%</div>
+        <div style="background:{BG_SOFT_FILL};border-radius:12px;padding:14px 16px;">
+            <div style="font-size:10px;color:{TEXT_MUTED};font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Star agreement</div>
+            <div class="font-serif-num" style="font-size:25px;font-weight:500;color:{TEXT_PRIMARY};margin:3px 0 2px;">{agreement:.1f}%</div>
             <div style="font-size:11px;color:{TEXT_CAPTION};">{mism_u:,} rating mismatches</div>
         </div>
-        <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};box-shadow:{CARD_SHADOW};border-radius:10px;padding:14px 16px;">
+        <div style="background:{BG_SOFT_FILL};border-radius:12px;padding:14px 16px;">
             <div style="font-size:10px;color:{SEMANTIC_POS};font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Positive / neutral</div>
-            <div style="font-size:22px;font-weight:700;color:{TEXT_PRIMARY};font-variant-numeric:tabular-nums;margin:3px 0 2px;">{pos_u / total_u * 100:.1f}% <span style="font-size:13px;color:{SEMANTIC_NEU};font-weight:600;">· {neu_u / total_u * 100:.1f}%</span></div>
+            <div class="font-serif-num" style="font-size:25px;font-weight:500;color:{TEXT_PRIMARY};margin:3px 0 2px;">{pos_u / total_u * 100:.1f}% <span style="font-size:14px;color:{SEMANTIC_NEU};font-weight:600;font-family:'Inter',sans-serif;">· {neu_u / total_u * 100:.1f}%</span></div>
             <div style="font-size:11px;color:{TEXT_CAPTION};">{pos_u} pos · {neu_u} neu</div>
         </div>
-        <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};box-shadow:{CARD_SHADOW};border-radius:10px;padding:14px 16px;">
+        <div style="background:{BG_SOFT_FILL};border-radius:12px;padding:14px 16px;">
             <div style="font-size:10px;color:{SEMANTIC_NEG};font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Negative rate</div>
-            <div style="font-size:22px;font-weight:700;color:{TEXT_PRIMARY};font-variant-numeric:tabular-nums;margin:3px 0 2px;">{neg_u / total_u * 100:.1f}%</div>
+            <div class="font-serif-num" style="font-size:25px;font-weight:500;color:{TEXT_PRIMARY};margin:3px 0 2px;">{neg_u / total_u * 100:.1f}%</div>
             <div style="font-size:11px;color:{TEXT_CAPTION};">{neg_u:,} flagged complaints</div>
         </div>
     </div>
@@ -330,7 +339,7 @@ def _render_sample_inspector_tab():
         classes_order = ["positive", "neutral", "negative"]
         fig_val = go.Figure(data=[
             go.Bar(name="True Star Label", x=[c.capitalize() for c in classes_order],
-                   y=[int(gt_counts.get(c, 0)) for c in classes_order], marker_color=ACCENT_DATA),
+                   y=[int(gt_counts.get(c, 0)) for c in classes_order], marker_color="#9E978D"),
             go.Bar(name="Model Prediction", x=[c.capitalize() for c in classes_order],
                    y=[int(pred_counts.get(c, 0)) for c in classes_order], marker_color=[SEMANTIC_POS, SEMANTIC_NEU, SEMANTIC_NEG]),
         ])
@@ -355,8 +364,16 @@ def _render_sample_inspector_tab():
     if mismatch_filter:
         df_show = df_show[df_show["is_mismatch"]]
 
-    st.caption(f"Displaying {min(30, len(df_show))} of {len(df_show):,} held-out reviews")
+    render_eyebrow_bar(
+        "Held-out inspection feed",
+        f"Displaying {min(30, len(df_show))} of {len(df_show):,} reviews",
+    )
 
+    if df_show.empty:
+        st.info("No held-out reviews match this filter.")
+        return
+
+    insp_rows = []
     for _, row in df_show.head(30).iterrows():
         intel = extract_aspects_and_issues(str(row["text"]), sentiment=str(row["sentiment"]), rating=float(row.get("rating", 3.0)))
         sent = str(row["sentiment"]).upper()
@@ -369,27 +386,32 @@ def _render_sample_inspector_tab():
             f'padding:2px 7px;border-radius:4px;font-size:10px;font-weight:600;">Mismatch</span>'
             if row.get("is_mismatch") else ""
         )
-        safe_txt = html.escape(str(row["text"])[:320])
-        render_html(f"""
-        <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};box-shadow:{CARD_SHADOW};border-radius:10px;padding:15px 18px;margin-bottom:10px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:8px;">
-                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                    <span style="color:{SEMANTIC_NEU};font-weight:700;font-size:12px;">{float(row.get('rating', 5)):.1f} ★</span>
-                    <span style="background:{badge_bg};color:{badge_col};border:1px solid {badge_bdr};padding:2px 8px;border-radius:5px;font-size:11px;font-weight:600;">{sent.capitalize()}</span>
-                    <span style="color:{TEXT_MUTED};font-size:11px;font-variant-numeric:tabular-nums;">Conf: <b style="color:{TEXT_PRIMARY};">{conf_str}</b></span>
-                    {mismatch_badge}
-                </div>
-                <span style="color:{TEXT_CAPTION};font-size:11px;font-family:'JetBrains Mono',monospace;">ASIN: {row.get('product', 'N/A')}</span>
-            </div>
-            <div style="color:{TEXT_SECONDARY};font-size:13px;line-height:1.5;margin-bottom:10px;">"{safe_txt}{'…' if len(str(row['text'])) > 320 else ''}"</div>
-            <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:11.5px;color:{TEXT_MUTED};border-top:1px solid {BORDER_SUBTLE};padding-top:8px;">
-                <span>Aspect: <b style="color:{TEXT_PRIMARY};">{intel['primary_aspect']}</b></span>
-                <span>Issue: <b style="color:{TEXT_PRIMARY};">{intel['issue']}</b></span>
-                <span>Priority: <b style="color:{pcol};">{intel['priority'].capitalize()}</b></span>
-                <span style="color:{TEXT_SECONDARY};">{intel['suggested_action']}</span>
-            </div>
-        </div>
-        """)
+        cleaned_insp, insp_trunc = clean_display_snippet(str(row["text"]), max_len=320)
+        safe_txt = html.escape(cleaned_insp)
+        rating_html = f'<span style="color:{SEMANTIC_NEU};font-weight:700;font-size:12px;">{float(row.get("rating", 5)):.1f} ★</span> <span style="color:{TEXT_MUTED};font-size:10.5px;">Conf: {conf_str}</span>'
+        tags_html = (
+            f'<span><b style="color:{TEXT_PRIMARY};">Aspect:</b> {html.escape(intel["primary_aspect"])}</span>'
+            f'<span style="color:{TEXT_CAPTION};">·</span>'
+            f'<span><b style="color:{TEXT_PRIMARY};">Issue:</b> {html.escape(intel["issue"])}</span>'
+            f'<span style="color:{TEXT_CAPTION};">·</span>'
+            f'<span style="color:{pcol};font-weight:600;">● {intel["priority"].capitalize()} priority</span>'
+        )
+        meta_right_html = f'<span style="color:{TEXT_CAPTION};font-family:\'JetBrains Mono\',monospace;">ASIN: {html.escape(str(row.get("product", "N/A")))}</span>'
+        insp_rows.append(
+            editorial_feed_row_html(
+                date_label=str(row.get("date", "Held-out"))[:10],
+                rating_html=rating_html,
+                sentiment_label=sent.capitalize(),
+                badge_color=badge_col,
+                badge_bg=badge_bg,
+                badge_border=badge_bdr,
+                quote_html=f'"{safe_txt}{"…" if insp_trunc else ""}"',
+                tags_html=tags_html,
+                meta_right_html=meta_right_html,
+                extra_badges_html=mismatch_badge,
+            )
+        )
+    render_html(wrap_editorial_feed_sheet("".join(insp_rows)))
 
 
 def render():
@@ -399,18 +421,11 @@ def render():
         if metrics_from_api:
             eval_data = metrics_from_api
 
-    n_models = len(eval_data) if eval_data else 3
-    render_page_header(
-        title="Model benchmark & evaluation",
-        subtitle="Empirical evaluation across classical and transformer sentiment classifiers on 16,336 held-out reviews",
-        badge_text=f"{n_models} benchmarked models",
-    )
-
     if not eval_data:
         st.error("No model evaluation metrics found. Please verify backend/models/evaluation_results.json.")
         return
 
-    tab_bench, tab_inspector = st.tabs(["01 · Benchmark Metrics", "02 · Sample Inspector"])
+    tab_bench, tab_inspector = st.tabs(["Benchmark metrics", "Holdout inspector"])
 
     with tab_bench:
         _render_benchmark_tab(eval_data)

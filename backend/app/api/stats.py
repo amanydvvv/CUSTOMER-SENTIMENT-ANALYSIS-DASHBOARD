@@ -1,6 +1,7 @@
 import os
 import json
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from typing import Dict, List, Optional
 from app.db.database import get_db
@@ -83,19 +84,18 @@ def get_rating_distribution():
 
 @router.get("/products")
 def get_product_stats(db: Session = Depends(get_db)):
-    products = db.query(Review.product).distinct().all()
-    res = []
-    for p in products:
-        p_name = p[0] or "General"
-        count = db.query(Review).filter(Review.product == p[0]).count()
-        res.append({"product": p_name, "review_count": count})
-    return res
+    rows = (
+        db.query(Review.product, func.count(Review.id))
+        .group_by(Review.product)
+        .all()
+    )
+    return [{"product": p or "General", "review_count": int(cnt)} for p, cnt in rows]
 
 
 @router.get("/keywords/keybert")
 def get_keybert_keywords(
     sentiment: Optional[str] = Query(default=None),
-    top_k: int = Query(default=10),
+    top_k: int = Query(default=10, ge=1, le=50),
     db: Session = Depends(get_db)
 ):
     """Extract semantic keyphrases using KeyBERT transformer embeddings."""
@@ -136,7 +136,7 @@ def get_keybert_keywords(
 
 
 @router.get("/keywords/{sentiment}")
-def get_keywords_by_sentiment(sentiment: str, top_k: int = Query(default=20)):
+def get_keywords_by_sentiment(sentiment: str, top_k: int = Query(default=20, ge=1, le=100)):
     keywords_dict = extract_keywords(MODELS_DIR, top_n=top_k)
     s_clean = sentiment.lower().strip()
     words = keywords_dict.get(s_clean, [])

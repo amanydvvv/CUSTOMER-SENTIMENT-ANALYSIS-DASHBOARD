@@ -7,23 +7,11 @@ FastAPI router for Google Places live review search, normalization, and inferenc
 from fastapi import APIRouter, HTTPException, Query
 from typing import Optional, List, Dict, Any
 import hashlib
-import os
-import joblib
 from app.services import google_places
 from app.ml.preprocessing import clean_text
+from app.ml.registry import get_tfidf_artifacts
 
 router = APIRouter()
-
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
-MODELS_DIR = os.path.join(BASE_DIR, "models")
-
-# Load model artifacts
-vectorizer = joblib.load(os.path.join(MODELS_DIR, 'tfidf_vectorizer.joblib'))
-loaded_models = {
-    'logistic_regression': joblib.load(os.path.join(MODELS_DIR, 'logistic_regression.joblib')),
-    'balanced_logistic_regression': joblib.load(os.path.join(MODELS_DIR, 'balanced_logistic_regression.joblib')),
-    'linearsvc': joblib.load(os.path.join(MODELS_DIR, 'linearsvc.joblib'))
-}
 
 
 @router.get("/search")
@@ -51,6 +39,7 @@ def analyze_place_reviews(
     place_data = place_res.get("place", {})
     raw_reviews = place_data.get("reviews", [])
 
+    vectorizer, loaded_models = get_tfidf_artifacts()
     model_to_use = model_name if model_name in loaded_models else "balanced_logistic_regression"
     model = loaded_models[model_to_use]
 

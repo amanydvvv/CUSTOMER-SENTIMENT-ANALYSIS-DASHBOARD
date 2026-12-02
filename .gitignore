@@ -13,8 +13,9 @@ venv/
 # Models (large binary artifacts)
 backend/models/*.joblib
 
-# Database
+# Database & runtime caches
 backend/data/processed/app.db
+backend/data/processed/*.parquet
 
 # Raw data downloads
 backend/data/raw/
@@ -30,3 +31,4 @@ frontend/.streamlit/secrets.toml
 # IDE
 .vscode/
 .idea/
+pyrefly.toml

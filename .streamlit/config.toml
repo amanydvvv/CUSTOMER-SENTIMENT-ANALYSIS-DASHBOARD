@@ -1,25 +1,25 @@
 [theme]
 base = "light"
-primaryColor = "#1D4ED8"
-backgroundColor = "#F8FAFC"
-secondaryBackgroundColor = "#FFFFFF"
-textColor = "#0F172A"
-borderColor = "#E2E8F0"
-dataframeBorderColor = "#E2E8F0"
-dataframeHeaderBackgroundColor = "#F4F6FA"
+primaryColor = "#191817"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F6F4F0"
+textColor = "#191817"
+borderColor = "#EAE6E0"
+dataframeBorderColor = "#EAE6E0"
+dataframeHeaderBackgroundColor = "#F6F4F0"
 baseRadius = "8px"
 buttonRadius = "8px"
 font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
-headingFont = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@600;700&display=swap"
-codeFont = "'JetBrains Mono':https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap"
+headingFont = "Newsreader:https://fonts.googleapis.com/css2?family=Newsreader:ital,wght@0,400;0,500;0,600;1,400&display=swap"
+codeFont = "JetBrains Mono:https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap"
 linkUnderline = false
 
 [theme.sidebar]
-backgroundColor = "#F1F4F8"
+backgroundColor = "#F6F4F0"
 secondaryBackgroundColor = "#FFFFFF"
-borderColor = "#E2E8F0"
-textColor = "#0F172A"
-primaryColor = "#1D4ED8"
+borderColor = "#EAE6E0"
+textColor = "#191817"
+primaryColor = "#191817"
 
 [server]
 headless = true

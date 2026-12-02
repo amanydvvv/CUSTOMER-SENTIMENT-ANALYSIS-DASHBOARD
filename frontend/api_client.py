@@ -11,11 +11,11 @@ class APIClient:
     def __init__(self, base_url: str = API_BASE_URL):
         self.base_url = base_url
         self.session = requests.Session()
-        self.session.timeout = 30
 
     def _request(self, method: str, endpoint: str, **kwargs) -> Optional[Dict]:
         try:
             url = f"{self.base_url}{endpoint}"
+            kwargs.setdefault("timeout", 30)
             response = self.session.request(method, url, **kwargs)
             response.raise_for_status()
             return response.json()
@@ -30,8 +30,17 @@ class APIClient:
             return None
 
     def health_check(self) -> bool:
-        result = self._request("GET", "/health")
+        result = self._request("GET", "/health", timeout=3)
         return result is not None
+
+    def get_health(self) -> Optional[Dict]:
+        """Return structured backend /health status quietly (without UI error banners)."""
+        try:
+            response = self.session.request("GET", f"{self.base_url}/health", timeout=2)
+            response.raise_for_status()
+            return response.json()
+        except Exception:
+            return None
 
     def get_stats(self) -> Optional[Dict]:
         return self._request("GET", "/stats")
@@ -48,11 +57,38 @@ class APIClient:
     def get_keywords(self, sentiment: str, top_k: int = 20) -> Optional[List[Dict]]:
         return self._request("GET", f"/stats/keywords/{sentiment}", params={"top_k": top_k})
 
-    def predict(self, text: str, model: str = "balanced_logistic_regression") -> Optional[Dict]:
-        return self._request("POST", "/predict", json={"text": text, "model": model})
+    def predict(
+        self,
+        text: str,
+        model: str = "balanced_logistic_regression",
+        persist: bool = False,
+    ) -> Optional[Dict]:
+        return self._request("POST", "/predict/", json={"text": text, "model": model, "persist": persist})
 
-    def predict_batch(self, texts: List[str], model: str = "balanced_logistic_regression") -> Optional[List[Dict]]:
-        return self._request("POST", "/predict/batch", json={"texts": texts, "model": model})
+    def predict_compare(
+        self,
+        text: str,
+        include_distilbert: bool = False,
+        persist: bool = False,
+    ) -> Optional[Dict]:
+        return self._request(
+            "POST",
+            "/predict/compare",
+            json={"text": text, "include_distilbert": include_distilbert, "persist": persist},
+            timeout=60 if include_distilbert else 20,
+        )
+
+    def predict_batch(
+        self,
+        texts: List[str],
+        model: str = "balanced_logistic_regression",
+        persist: bool = False,
+    ) -> Optional[List[Dict]]:
+        return self._request(
+            "POST",
+            "/predict/batch",
+            json={"texts": texts, "model": model, "persist": persist},
+        )
 
     def get_models(self) -> Optional[List[str]]:
         return self._request("GET", "/models")

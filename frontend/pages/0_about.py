@@ -2,7 +2,8 @@
 0_about.py
 ──────────
 Home / System Overview page — executive overview of Sentiment Core: Beauty NLP Analytics.
-Uses a single CSS Grid hero strip so all cards maintain identical vertical geometry.
+Aligned with the Warm Stone Linen & Editorial Espresso system using zero-shadow hairlines
+and serif macro benchmark figures.
 """
 
 import streamlit as st
@@ -13,12 +14,10 @@ from frontend.theme import (
     BG_INSET,
     BG_SOFT_FILL,
     BORDER_SUBTLE,
-    CARD_SHADOW,
     TEXT_PRIMARY,
     TEXT_SECONDARY,
     TEXT_MUTED,
     TEXT_CAPTION,
-    ACCENT_DATA,
     SEMANTIC_POS,
     SEMANTIC_POS_BORDER,
     SEMANTIC_NEG,
@@ -49,14 +48,13 @@ def render():
         badge_text="System architecture",
     )
 
-    # Single CSS Grid Hero Row so all 4 cards match height pixel-for-pixel without curved border hooks
     render_html(f"""
-    <div style="width:100%;box-sizing:border-box;display:grid;grid-template-columns:1.65fr 1fr 1fr 1fr;gap:12px;align-items:stretch;margin-bottom:18px;">
-        <div style="background:{BG_CARD};border:1px solid {SEMANTIC_POS_BORDER};box-shadow:inset 0 2.5px 0 0 {SEMANTIC_POS}, {CARD_SHADOW};border-radius:12px;padding:18px 22px;display:flex;flex-direction:column;justify-content:space-between;">
+    <div class="kpi-grid-hero">
+        <div style="background:{BG_CARD};border:1px solid {SEMANTIC_POS_BORDER};border-radius:14px;padding:18px 22px;display:flex;flex-direction:column;justify-content:space-between;">
             <div style="font-size:10.5px;font-weight:700;color:{SEMANTIC_POS};text-transform:uppercase;letter-spacing:0.06em;">
                 Decisive benchmark
             </div>
-            <div style="font-size:34px;font-weight:700;color:{TEXT_PRIMARY};line-height:1.05;letter-spacing:-0.03em;margin:6px 0;font-variant-numeric:tabular-nums;">
+            <div class="font-serif-hero" style="font-size:38px;font-weight:500;color:{TEXT_PRIMARY};margin:6px 0;">
                 {macro_rec:.2f}%
             </div>
             <div>
@@ -64,28 +62,27 @@ def render():
                 <div style="font-size:11px;color:{TEXT_CAPTION};margin-top:2px;">+8.95 pts over Standard LR on 16,336 held-out reviews</div>
             </div>
         </div>
-        <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};box-shadow:{CARD_SHADOW};border-radius:12px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;">
+        <div style="background:{BG_SOFT_FILL};border-radius:14px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;">
             <div style="font-size:10.5px;font-weight:600;color:{TEXT_MUTED};text-transform:uppercase;letter-spacing:0.05em;">Ingested reviews</div>
-            <div style="font-size:26px;font-weight:700;color:{TEXT_PRIMARY};line-height:1.1;letter-spacing:-0.025em;font-variant-numeric:tabular-nums;">{total_rows:,}</div>
+            <div class="font-serif-num" style="font-size:28px;font-weight:500;color:{TEXT_PRIMARY};line-height:1.1;">{total_rows:,}</div>
             <div style="font-size:11px;color:{TEXT_CAPTION};">Amazon All Beauty 2023</div>
         </div>
-        <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};box-shadow:{CARD_SHADOW};border-radius:12px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;">
+        <div style="background:{BG_SOFT_FILL};border-radius:14px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;">
             <div style="font-size:10.5px;font-weight:600;color:{TEXT_MUTED};text-transform:uppercase;letter-spacing:0.05em;">Active models</div>
-            <div style="font-size:26px;font-weight:700;color:{TEXT_PRIMARY};line-height:1.1;letter-spacing:-0.025em;">{n_bench} + 1</div>
+            <div class="font-serif-num" style="font-size:28px;font-weight:500;color:{TEXT_PRIMARY};line-height:1.1;">{n_bench} + 1</div>
             <div style="font-size:11px;color:{TEXT_CAPTION};">3 TF-IDF + DistilBERT</div>
         </div>
-        <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};box-shadow:{CARD_SHADOW};border-radius:12px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;">
+        <div style="background:{BG_SOFT_FILL};border-radius:14px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;">
             <div style="font-size:10.5px;font-weight:600;color:{TEXT_MUTED};text-transform:uppercase;letter-spacing:0.05em;">Validation split</div>
-            <div style="font-size:26px;font-weight:700;color:{TEXT_PRIMARY};line-height:1.1;letter-spacing:-0.025em;font-variant-numeric:tabular-nums;">80 / 20</div>
+            <div class="font-serif-num" style="font-size:28px;font-weight:500;color:{TEXT_PRIMARY};line-height:1.1;">80 / 20</div>
             <div style="font-size:11px;color:{TEXT_CAPTION};">Stratified held-out test</div>
         </div>
     </div>
     """)
 
-    # Rationale + Tech Stack row
     render_html(f"""
-    <div style="width:100%;box-sizing:border-box;display:grid;grid-template-columns:1.25fr 1fr;gap:14px;align-items:stretch;margin-bottom:18px;">
-        <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};box-shadow:{CARD_SHADOW};border-radius:12px;padding:20px;">
+    <div class="overview-split-hero">
+        <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};border-radius:14px;padding:20px;">
             <div style="font-size:10.5px;font-weight:600;color:{TEXT_MUTED};text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px;">
                 Production decision metric
             </div>
@@ -102,7 +99,7 @@ def render():
                 lifting neutral class sensitivity from 11.3% to 52.7% (+41.4 pts) while preserving 75.7% negative recall.
             </p>
         </div>
-        <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};box-shadow:{CARD_SHADOW};border-radius:12px;padding:20px;">
+        <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};border-radius:14px;padding:20px;">
             <div style="font-size:10.5px;font-weight:600;color:{TEXT_MUTED};text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px;">
                 Technical architecture stack
             </div>
@@ -113,14 +110,13 @@ def render():
                 <span style="background:{BG_SOFT_FILL};border:1px solid {BORDER_SUBTLE};border-radius:6px;padding:4px 10px;color:{TEXT_SECONDARY};font-size:11.5px;font-family:'JetBrains Mono',monospace;">FastAPI REST</span>
                 <span style="background:{BG_SOFT_FILL};border:1px solid {BORDER_SUBTLE};border-radius:6px;padding:4px 10px;color:{TEXT_SECONDARY};font-size:11.5px;font-family:'JetBrains Mono',monospace;">Scikit-Learn</span>
                 <span style="background:{BG_SOFT_FILL};border:1px solid {BORDER_SUBTLE};border-radius:6px;padding:4px 10px;color:{TEXT_SECONDARY};font-size:11.5px;font-family:'JetBrains Mono',monospace;">DistilBERT</span>
-                <span style="background:{BG_SOFT_FILL};border:1px solid {BORDER_SUBTLE};border-radius:6px;padding:4px 10px;color:{TEXT_SECONDARY};font-size:11.5px;font-family:'JetBrains Mono',monospace;">KeyBERT</span>
-                <span style="background:{BG_SOFT_FILL};border:1px solid {BORDER_SUBTLE};border-radius:6px;padding:4px 10px;color:{TEXT_SECONDARY};font-size:11.5px;font-family:'JetBrains Mono',monospace;">SQLite ORM</span>
+                <span style="background:{BG_SOFT_FILL};border:1px solid {BORDER_SUBTLE};border-radius:6px;padding:4px 10px;color:{TEXT_SECONDARY};font-size:11.5px;font-family:'JetBrains Mono',monospace;">SQLite</span>
                 <span style="background:{BG_SOFT_FILL};border:1px solid {BORDER_SUBTLE};border-radius:6px;padding:4px 10px;color:{TEXT_SECONDARY};font-size:11.5px;font-family:'JetBrains Mono',monospace;">Streamlit</span>
             </div>
             <div style="border-top:1px solid {BORDER_SUBTLE};padding-top:10px;display:flex;flex-direction:column;gap:5px;font-size:12px;color:{TEXT_MUTED};">
-                <div><b style="color:{TEXT_PRIMARY};font-weight:600;">API layer:</b> FastAPI async REST with JWT &amp; RBAC</div>
+                <div><b style="color:{TEXT_PRIMARY};font-weight:600;">API layer:</b> FastAPI REST inference &amp; metrics service</div>
                 <div><b style="color:{TEXT_PRIMARY};font-weight:600;">NLP engine:</b> Scikit-Learn TF-IDF + DistilBERT</div>
-                <div><b style="color:{TEXT_PRIMARY};font-weight:600;">Analytics UI:</b> Streamlit 5-page executive suite</div>
+                <div><b style="color:{TEXT_PRIMARY};font-weight:600;">Analytics UI:</b> Streamlit 5-page analytical workbench</div>
             </div>
         </div>
     </div>
@@ -162,8 +158,8 @@ def render():
     rows_html = "".join(table_rows)
 
     render_html(f"""
-    <div style="width:100%;box-sizing:border-box;display:grid;grid-template-columns:1fr 1.8fr;gap:14px;align-items:stretch;margin-bottom:18px;">
-        <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};box-shadow:{CARD_SHADOW};border-radius:12px;padding:20px;">
+    <div class="overview-split-bench">
+        <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};border-radius:14px;padding:20px;">
             <div style="font-size:10.5px;font-weight:600;color:{TEXT_MUTED};text-transform:uppercase;letter-spacing:0.05em;margin-bottom:12px;">
                 Dataset distribution
             </div>
@@ -214,7 +210,7 @@ def render():
             </div>
         </div>
 
-        <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};box-shadow:{CARD_SHADOW};border-radius:12px;padding:20px;display:flex;flex-direction:column;justify-content:space-between;">
+        <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};border-radius:14px;padding:20px;display:flex;flex-direction:column;justify-content:space-between;">
             <div>
                 <div style="font-size:10.5px;font-weight:600;color:{TEXT_MUTED};text-transform:uppercase;letter-spacing:0.05em;margin-bottom:10px;">
                     Model benchmark (16,336 held-out reviews)
@@ -241,77 +237,62 @@ def render():
     """)
 
     render_html(f"""
-    <div style="width:100%;box-sizing:border-box;display:grid;grid-template-columns:1.3fr 1fr;gap:14px;align-items:stretch;">
-        <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};box-shadow:{CARD_SHADOW};border-radius:12px;padding:20px;">
+    <div class="overview-split-guide">
+        <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};border-radius:14px;padding:20px;">
             <div style="font-size:10.5px;font-weight:600;color:{TEXT_MUTED};text-transform:uppercase;letter-spacing:0.05em;margin-bottom:12px;">
                 Navigation Guide
             </div>
             <div style="display:flex;flex-direction:column;gap:10px;">
-                <div style="display:flex;gap:12px;align-items:flex-start;">
-                    <span style="font-family:'JetBrains Mono',monospace;font-size:11.5px;color:{ACCENT_DATA};font-weight:600;min-width:22px;padding-top:2px;">01</span>
-                    <div>
-                        <div style="color:{TEXT_PRIMARY};font-weight:600;font-size:13px;">Historical Pulse (Default)</div>
-                        <div style="color:{TEXT_MUTED};font-size:12px;line-height:1.4;">Global sentiment composition, vibe analytics, quarterly trends, aspect pain points, and review explorer.</div>
-                    </div>
+                <div style="display:flex;justify-content:space-between;gap:12px;align-items:baseline;">
+                    <div style="color:{TEXT_PRIMARY};font-weight:600;font-size:13px;min-width:130px;">Historical Pulse</div>
+                    <div style="color:{TEXT_MUTED};font-size:12px;line-height:1.4;flex:1;">Global sentiment distribution, star spread, quarterly trends, root-cause friction, and filtered review explorer.</div>
                 </div>
-                <div style="display:flex;gap:12px;align-items:flex-start;">
-                    <span style="font-family:'JetBrains Mono',monospace;font-size:11.5px;color:{ACCENT_DATA};font-weight:600;min-width:22px;padding-top:2px;">02</span>
-                    <div>
-                        <div style="color:{TEXT_PRIMARY};font-weight:600;font-size:13px;">Live Inference</div>
-                        <div style="color:{TEXT_MUTED};font-size:12px;line-height:1.4;">Single &amp; batch review scoring with 3-class probabilities, TF-IDF attribution, and DistilBERT inference.</div>
-                    </div>
+                <div style="display:flex;justify-content:space-between;gap:12px;align-items:baseline;">
+                    <div style="color:{TEXT_PRIMARY};font-weight:600;font-size:13px;min-width:130px;">Live Inference</div>
+                    <div style="color:{TEXT_MUTED};font-size:12px;line-height:1.4;flex:1;">Real-time consensus scoring across custom or held-out 20% reviews, phrase attribution, and prioritized batch triage.</div>
                 </div>
-                <div style="display:flex;gap:12px;align-items:flex-start;">
-                    <span style="font-family:'JetBrains Mono',monospace;font-size:11.5px;color:{ACCENT_DATA};font-weight:600;min-width:22px;padding-top:2px;">03</span>
-                    <div>
-                        <div style="color:{TEXT_PRIMARY};font-weight:600;font-size:13px;">Benchmark Zoo</div>
-                        <div style="color:{TEXT_MUTED};font-size:12px;line-height:1.4;">Multi-metric comparison, recall-normalized confusion matrices, and held-out sample inspector.</div>
-                    </div>
+                <div style="display:flex;justify-content:space-between;gap:12px;align-items:baseline;">
+                    <div style="color:{TEXT_PRIMARY};font-weight:600;font-size:13px;min-width:130px;">Benchmark Zoo</div>
+                    <div style="color:{TEXT_MUTED};font-size:12px;line-height:1.4;flex:1;">3-model evaluation table, confusion matrices, and held-out split inspection.</div>
                 </div>
-                <div style="display:flex;gap:12px;align-items:flex-start;">
-                    <span style="font-family:'JetBrains Mono',monospace;font-size:11.5px;color:{ACCENT_DATA};font-weight:600;min-width:22px;padding-top:2px;">04</span>
-                    <div>
-                        <div style="color:{TEXT_PRIMARY};font-weight:600;font-size:13px;">Product Insights</div>
-                        <div style="color:{TEXT_MUTED};font-size:12px;line-height:1.4;">SKU-level drilldown with volume filter, purchase confidence meter, comparison &amp; CSV audit.</div>
-                    </div>
+                <div style="display:flex;justify-content:space-between;gap:12px;align-items:baseline;">
+                    <div style="color:{TEXT_PRIMARY};font-weight:600;font-size:13px;min-width:130px;">Product Insights</div>
+                    <div style="color:{TEXT_MUTED};font-size:12px;line-height:1.4;flex:1;">SKU-level sentiment drilldown, pain-point remediation actions, evidence quotes, and CSV export.</div>
                 </div>
-                <div style="display:flex;gap:12px;align-items:flex-start;">
-                    <span style="font-family:'JetBrains Mono',monospace;font-size:11.5px;color:{ACCENT_DATA};font-weight:600;min-width:22px;padding-top:2px;">05</span>
-                    <div>
-                        <div style="color:{TEXT_PRIMARY};font-weight:600;font-size:13px;">System Overview</div>
-                        <div style="color:{TEXT_MUTED};font-size:12px;line-height:1.4;">Executive architecture, evaluation rationale, class distribution, and live telemetry.</div>
-                    </div>
+                <div style="display:flex;justify-content:space-between;gap:12px;align-items:baseline;">
+                    <div style="color:{TEXT_PRIMARY};font-weight:600;font-size:13px;min-width:130px;">System Overview</div>
+                    <div style="color:{TEXT_MUTED};font-size:12px;line-height:1.4;flex:1;">Architecture stack, class-imbalance rationale, and held-out benchmark summary.</div>
                 </div>
             </div>
         </div>
 
-        <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};box-shadow:{CARD_SHADOW};border-radius:12px;padding:20px;">
+        <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};border-radius:14px;padding:20px;">
             <div style="font-size:10.5px;font-weight:600;color:{TEXT_MUTED};text-transform:uppercase;letter-spacing:0.05em;margin-bottom:12px;">
                 System architecture
             </div>
             <div style="display:flex;flex-direction:column;gap:10px;">
-                <div style="background:{BG_SOFT_FILL};border-radius:8px;padding:12px 14px;">
+                <div style="background:{BG_SOFT_FILL};border-radius:10px;padding:12px 14px;">
                     <div style="display:flex;justify-content:space-between;align-items:center;">
                         <span style="color:{TEXT_PRIMARY};font-weight:600;font-size:13px;">Client analytics tier</span>
                         <span style="font-family:'JetBrains Mono',monospace;font-size:11.5px;color:{TEXT_SECONDARY};font-weight:600;">:8501</span>
                     </div>
-                    <div style="color:{TEXT_MUTED};font-size:12px;margin-top:3px;line-height:1.4;">Streamlit 5-page executive suite</div>
+                    <div style="color:{TEXT_MUTED};font-size:12px;margin-top:3px;line-height:1.4;">Streamlit interactive dashboard</div>
                 </div>
 
-                <div style="background:{BG_SOFT_FILL};border-radius:8px;padding:12px 14px;">
+                <div style="background:{BG_SOFT_FILL};border-radius:10px;padding:12px 14px;">
                     <div style="display:flex;justify-content:space-between;align-items:center;">
                         <span style="color:{TEXT_PRIMARY};font-weight:600;font-size:13px;">API gateway tier</span>
                         <span style="font-family:'JetBrains Mono',monospace;font-size:11.5px;color:{TEXT_SECONDARY};font-weight:600;">:8000</span>
                     </div>
-                    <div style="color:{TEXT_MUTED};font-size:12px;margin-top:3px;line-height:1.4;">FastAPI async REST engine · JWT RBAC</div>
+                    <div style="color:{TEXT_MUTED};font-size:12px;margin-top:3px;line-height:1.4;">FastAPI REST endpoints</div>
                 </div>
 
-                <div style="background:{BG_SOFT_FILL};border-radius:8px;padding:12px 14px;">
+                <div style="background:{BG_SOFT_FILL};border-radius:10px;padding:12px 14px;">
                     <div style="display:flex;justify-content:space-between;align-items:center;">
                         <span style="color:{TEXT_PRIMARY};font-weight:600;font-size:13px;">Intelligence core</span>
                         <span style="font-family:'JetBrains Mono',monospace;font-size:11.5px;color:{TEXT_SECONDARY};font-weight:600;">SQLite + ML</span>
                     </div>
-                    <div style="color:{TEXT_MUTED};font-size:12px;margin-top:3px;line-height:1.4;">DistilBERT · Scikit-Learn · KeyBERT</div>
+                    <div style="color:{TEXT_MUTED};font-size:12px;margin-top:3px;line-height:1.4;">TF-IDF classifiers · DistilBERT · Rule-based aspects</div>
                 </div>
             </div>
         </div>

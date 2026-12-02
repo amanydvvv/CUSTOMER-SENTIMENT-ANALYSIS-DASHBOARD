@@ -8,48 +8,47 @@ try:
 except LookupError:
     nltk.download('stopwords', quiet=True)
 
+_RE_HTML = re.compile(r'<[^>]+>')
+_RE_URL = re.compile(r'http\S+|www\S+|https\S+', flags=re.MULTILINE)
+_RE_NON_ALPHA = re.compile(r'[^a-z\s]')
+_RE_SPACES = re.compile(r'\s+')
+
+_NEGATION_MAP = {
+    "don't": "do not", "doesn't": "does not", "didn't": "did not",
+    "can't": "cannot", "couldn't": "could not", "won't": "will not",
+    "wouldn't": "would not", "aren't": "are not", "isn't": "is not",
+    "wasn't": "was not", "weren't": "were not", "hasn't": "has not",
+    "haven't": "have not", "hadn't": "had not", "shouldn't": "should not",
+    "mightn't": "might not", "mustn't": "must not",
+}
+_NEGATION_RE = re.compile("|".join(re.escape(k) for k in _NEGATION_MAP))
+
+_RETENTION_WORDS = frozenset({
+    'no', 'not', 'nor', 'against', 'but',
+    'do', 'does', 'did', 'is', 'are', 'was', 'were',
+    'has', 'have', 'had', 'should', 'could', 'would',
+    'might', 'must', 'can', 'will',
+})
+_CUSTOM_STOP_WORDS = frozenset(stopwords.words('english')) - _RETENTION_WORDS
+
 
 def clean_text(text):
     """
     Stateless text cleaner. Safe to apply before or after splitting.
     Expands common negation contractions before stripping punctuation
-    so that 'don't' → 'do not' is preserved as a meaningful signal.
+    so that 'don't' -> 'do not' is preserved as a meaningful signal.
     """
     if pd.isna(text):
         return ""
     text = str(text).lower()
-    # Strip HTML tags
-    text = re.sub(r'<[^>]+>', ' ', text)
-    # Strip URLs
-    text = re.sub(r'http\S+|www\S+|https\S+', ' ', text, flags=re.MULTILINE)
+    text = _RE_HTML.sub(' ', text)
+    text = _RE_URL.sub(' ', text)
+    if "'" in text:
+        text = _NEGATION_RE.sub(lambda m: _NEGATION_MAP[m.group(0)], text)
+    text = _RE_NON_ALPHA.sub(' ', text)
+    text = _RE_SPACES.sub(' ', text).strip()
 
-    negation_map = {
-        "don't": "do not", "doesn't": "does not", "didn't": "did not",
-        "can't": "cannot", "couldn't": "could not", "won't": "will not",
-        "wouldn't": "would not", "aren't": "are not", "isn't": "is not",
-        "wasn't": "was not", "weren't": "were not", "hasn't": "has not",
-        "haven't": "have not", "hadn't": "had not", "shouldn't": "should not",
-        "mightn't": "might not", "mustn't": "must not"
-    }
-    for word, replacement in negation_map.items():
-        text = text.replace(word, replacement)
-
-    # Keep only letters and spaces
-    text = re.sub(r'[^a-z\s]', ' ', text)
-    text = re.sub(r'\s+', ' ', text).strip()
-
-    stop_words = set(stopwords.words('english'))
-    # Retain negation-related words
-    neg_words = {
-        'no', 'not', 'nor', 'against', 'but',
-        'do', 'does', 'did', 'is', 'are', 'was', 'were',
-        'has', 'have', 'had', 'should', 'could', 'would',
-        'might', 'must', 'can', 'will'
-    }
-    custom_stop_words = stop_words - neg_words
-
-    words = text.split()
-    filtered = [w for w in words if w not in custom_stop_words]
+    filtered = [w for w in text.split() if w not in _CUSTOM_STOP_WORDS]
     return " ".join(filtered)
 
 

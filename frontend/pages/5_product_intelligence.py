@@ -7,33 +7,80 @@ and granular pain-point evidence.
 """
 
 import html
+from collections import Counter
 import streamlit as st
 import pandas as pd
 import plotly.graph_objects as go
 
-from frontend.ui_utils import (
-    render_html,
-    render_page_header,
-    render_chart_card_header,
-    render_section_heading,
-)
-from frontend.data_loader import load_historical_dataset
-from frontend.components.aspect_analyzer import extract_aspects_and_issues, ASPECT_KEYWORDS
-from frontend.components.vibe_meter import render_purchase_meter, render_aspect_donut
+try:
+    from frontend.ui_utils import (
+        render_html,
+        render_chart_card_header,
+        render_section_heading,
+        render_eyebrow_bar,
+        render_dashboard_skeleton,
+        clean_display_snippet,
+        compute_clean_quarter_ticks,
+        editorial_feed_row_html,
+        wrap_editorial_feed_sheet,
+    )
+    from frontend.data_loader import load_historical_dataset
+    from frontend.components.sidebar_filters import (
+        build_sku_stats_cached,
+        get_filtered_sku_catalog,
+        get_selected_product_asin,
+    )
+    from frontend.components.aspect_analyzer import (
+        extract_aspects_and_issues,
+        extract_top_negative_phrases,
+        ASPECT_KEYWORDS,
+    )
+    from frontend.components.vibe_meter import (
+        render_purchase_meter,
+        render_aspect_donut,
+        compute_rating_distribution,
+        score_to_verdict,
+    )
+except ImportError:
+    from ui_utils import (
+        render_html,
+        render_chart_card_header,
+        render_section_heading,
+        render_eyebrow_bar,
+        render_dashboard_skeleton,
+        clean_display_snippet,
+        compute_clean_quarter_ticks,
+        editorial_feed_row_html,
+        wrap_editorial_feed_sheet,
+    )
+    from data_loader import load_historical_dataset
+    from components.sidebar_filters import (
+        build_sku_stats_cached,
+        get_filtered_sku_catalog,
+        get_selected_product_asin,
+    )
+    from components.aspect_analyzer import (
+        extract_aspects_and_issues,
+        extract_top_negative_phrases,
+        ASPECT_KEYWORDS,
+    )
+    from components.vibe_meter import (
+        render_purchase_meter,
+        render_aspect_donut,
+        compute_rating_distribution,
+        score_to_verdict,
+    )
 from frontend.theme import (
     BG_CARD,
     BG_INSET,
     BG_SOFT_FILL,
     BORDER_SUBTLE,
+    DIVIDER_FEED,
     GRID_LINE,
-    CARD_SHADOW,
     TEXT_PRIMARY,
     TEXT_SECONDARY,
     TEXT_MUTED,
     TEXT_CAPTION,
-    ACCENT_DATA,
-    ACCENT_DATA_SOFT,
-    ACCENT_DATA_BORDER,
     SEMANTIC_POS,
     SEMANTIC_NEU,
     SEMANTIC_NEG,
@@ -53,98 +100,69 @@ def _star_icons(rating: float) -> str:
 
 
 @st.cache_data(show_spinner=False)
-def _build_sku_stats(df_raw: pd.DataFrame) -> pd.DataFrame:
-    """Precompute vectorized ASIN stats for fast threshold filtering and sorting."""
-    if df_raw.empty or "product" not in df_raw.columns:
-        return pd.DataFrame()
-    temp = df_raw[["product", "rating", "sentiment"]].copy()
-    temp["_is_neg"] = (temp["sentiment"].str.lower() == "negative").astype(int)
-    agg = (
-        temp.groupby("product", sort=False)
-        .agg(
-            count=("sentiment", "count"),
-            neg_count=("_is_neg", "sum"),
-            avg_rating=("rating", "mean"),
-        )
-        .reset_index()
-    )
-    agg["neg_pct"] = (agg["neg_count"] / agg["count"] * 100).round(1)
-    agg["avg_rating"] = agg["avg_rating"].round(2)
-    return agg
-
-
-def _get_filtered_catalog(sku_stats: pd.DataFrame, min_reviews: int, sort_by: str):
-    """Filter and sort SKU options cleanly with descriptive metadata labels."""
-    if sku_stats.empty:
-        return [], {}, 0
-
-    sub = sku_stats[sku_stats["count"] >= min_reviews].copy()
-    if sub.empty:
-        sub = sku_stats.copy()
-
-    if sort_by == "Highest Complaint %":
-        sub = sub.sort_values(by=["neg_pct", "count"], ascending=[False, False])
-    elif sort_by == "Lowest Star Rating":
-        sub = sub.sort_values(by=["avg_rating", "count"], ascending=[True, False])
-    else:
-        sub = sub.sort_values(by="count", ascending=False)
-
-    options = []
-    lookup = {}
-    for _, r in sub.iterrows():
-        lbl = f"{r['product']} · {int(r['count']):,} reviews ({r['avg_rating']:.1f}★, {r['neg_pct']:.0f}% neg)"
-        options.append(lbl)
-        lookup[lbl] = r["product"]
-    return options, lookup, len(sub)
-
-
-def _analyze_product_aspects(neg_reviews: pd.DataFrame):
-    total_neg = len(neg_reviews)
+def _analyze_product_aspects_cached(
+    asin: str,
+    neg_texts: tuple[str, ...],
+    neg_ratings: tuple[float, ...],
+):
+    """Cached aspect breakdown per ASIN with modal recommended actions and top complaint terms."""
+    total_neg = len(neg_texts)
     if total_neg == 0:
-        return [], {}, 0
+        return [], 0
 
-    aspect_counts = {}
-    aspect_issues = {}
-    aspect_actions = {}
+    aspect_counts: dict[str, int] = {}
+    aspect_issues: dict[str, Counter] = {}
+    aspect_actions: dict[str, Counter] = {}
+    aspect_texts: dict[str, list[str]] = {}
     high_priority_count = 0
-    aspect_sample_reviews = {}
 
-    for _, row in neg_reviews.iterrows():
-        text = str(row.get("text", ""))
-        rating = float(row.get("rating", 1.0))
-        intel = extract_aspects_and_issues(text, sentiment="negative", rating=rating)
+    for text, rating in zip(neg_texts, neg_ratings):
+        intel = extract_aspects_and_issues(text, sentiment="negative", rating=float(rating))
         p_aspect = intel["primary_aspect"]
         issue = intel["issue"]
-        priority = intel["priority"]
         action = intel["suggested_action"]
 
         aspect_counts[p_aspect] = aspect_counts.get(p_aspect, 0) + 1
-
-        if p_aspect not in aspect_issues:
-            aspect_issues[p_aspect] = {}
+        aspect_texts.setdefault(p_aspect, []).append(text)
+        aspect_actions.setdefault(p_aspect, Counter())[action] += 1
         if issue != "General Feedback":
-            aspect_issues[p_aspect][issue] = aspect_issues[p_aspect].get(issue, 0) + 1
-
-        if p_aspect not in aspect_actions:
-            aspect_actions[p_aspect] = action
-
-        if priority == "HIGH":
+            aspect_issues.setdefault(p_aspect, Counter())[issue] += 1
+        if intel["priority"] == "HIGH":
             high_priority_count += 1
-
-        if p_aspect not in aspect_sample_reviews:
-            aspect_sample_reviews[p_aspect] = []
-        if len(aspect_sample_reviews[p_aspect]) < 6:
-            aspect_sample_reviews[p_aspect].append(row)
 
     aspect_summary = []
     for aspect, count in sorted(aspect_counts.items(), key=lambda x: x[1], reverse=True):
         share_pct = (count / total_neg) * 100
+        top_issue = (
+            aspect_issues[aspect].most_common(1)[0][0]
+            if aspect_issues.get(aspect)
+            else "General Complaints"
+        )
+        top_action = (
+            aspect_actions[aspect].most_common(1)[0][0]
+            if aspect_actions.get(aspect)
+            else "Review customer feedback and inspect quality standards."
+        )
+        top_terms = extract_top_negative_phrases(aspect_texts.get(aspect, []), top_k=3)
 
-        top_issue = "General Complaints"
-        if aspect in aspect_issues and aspect_issues[aspect]:
-            top_issue = max(aspect_issues[aspect].items(), key=lambda x: x[1])[0]
-
-        has_critical_issue = any(term in top_issue.lower() for term in ["reaction", "rash", "burn", "delay", "broken", "leaked", "damage"])
+        has_critical_issue = any(
+            term in top_issue.lower()
+            for term in [
+                "reaction",
+                "rash",
+                "burn",
+                "delay",
+                "broken",
+                "leaked",
+                "damage",
+                "odor",
+                "texture",
+                "durability",
+                "fragile",
+                "described",
+                "counterfeit",
+            ]
+        )
         if share_pct >= 25.0 or (has_critical_issue and count >= 3):
             pri = "HIGH"
         elif share_pct >= 12.0 or count >= 2:
@@ -152,14 +170,50 @@ def _analyze_product_aspects(neg_reviews: pd.DataFrame):
         else:
             pri = "LOW"
 
-        aspect_summary.append({
-            "aspect": aspect,
-            "count": count,
-            "share_pct": share_pct,
-            "issue": top_issue,
-            "priority": pri,
-            "action": aspect_actions.get(aspect, "Review customer feedback and inspect quality standards.")
-        })
+        aspect_summary.append(
+            {
+                "aspect": aspect,
+                "count": count,
+                "share_pct": share_pct,
+                "issue": top_issue,
+                "priority": pri,
+                "action": top_action,
+                "terms": top_terms,
+            }
+        )
+
+    return aspect_summary, high_priority_count
+
+
+def _analyze_product_aspects(neg_reviews: pd.DataFrame, asin: str = ""):
+    """Analyze negative reviews for a product ASIN, keeping evidence samples per aspect."""
+    total_neg = len(neg_reviews)
+    if total_neg == 0:
+        return [], {}, 0
+
+    neg_texts = tuple(str(t) for t in neg_reviews.get("text", pd.Series(dtype=str)).fillna(""))
+    neg_ratings = tuple(float(r) for r in neg_reviews.get("rating", pd.Series(dtype=float)).fillna(1.0))
+    aspect_summary, high_priority_count = _analyze_product_aspects_cached(
+        asin or "_anon_",
+        neg_texts,
+        neg_ratings,
+    )
+
+    aspect_sample_reviews: dict[str, list] = {}
+    needed = {item["aspect"] for item in aspect_summary}
+    for _, row in neg_reviews.iterrows():
+        intel = extract_aspects_and_issues(
+            str(row.get("text", "")),
+            sentiment="negative",
+            rating=float(row.get("rating", 1.0)),
+        )
+        p_aspect = intel["primary_aspect"]
+        if p_aspect in needed:
+            bucket = aspect_sample_reviews.setdefault(p_aspect, [])
+            if len(bucket) < 6:
+                bucket.append(row)
+            if all(len(aspect_sample_reviews.get(a, [])) >= 6 for a in needed):
+                break
 
     return aspect_summary, aspect_sample_reviews, high_priority_count
 
@@ -171,16 +225,19 @@ def _generate_dynamic_summary(pos_pct: float, neu_pct: float, neg_pct: float, to
     if neg_count == 0:
         return f"Customer sentiment is exclusively favorable across <b>{total:,}</b> reviews (<b>{pos_pct:.1f}%</b> positive, <b>{neu_pct:.1f}%</b> neutral) with zero negative complaints recorded in the dataset."
 
-    top_aspect = aspect_summary[0]["aspect"] if aspect_summary else "Product Quality"
-    top_aspect_share = aspect_summary[0]["share_pct"] if aspect_summary else 0.0
-    top_issue = aspect_summary[0]["issue"] if aspect_summary else "General Feedback"
+    top_item = aspect_summary[0] if aspect_summary else {}
+    top_aspect = top_item.get("aspect", "Product Quality")
+    top_aspect_share = top_item.get("share_pct", 0.0)
+    top_issue = html.escape(str(top_item.get("issue", "General Feedback")))
+    top_terms = [html.escape(t) for t in (top_item.get("terms") or [])[:3]]
+    terms_note = f" — recurring terms: <b>{' · '.join(top_terms)}</b>" if top_terms else ""
 
     if len(aspect_summary) > 1 and aspect_summary[1]["share_pct"] >= 15.0:
         second_aspect = aspect_summary[1]["aspect"]
         second_aspect_share = aspect_summary[1]["share_pct"]
-        aspect_phrase = f"<b>{top_aspect}</b> ({top_aspect_share:.1f}%) and <b>{second_aspect}</b> ({second_aspect_share:.1f}%)"
+        aspect_phrase = f"<b>{top_aspect}</b> ({top_aspect_share:.1f}%, <i>{top_issue}</i>) and <b>{second_aspect}</b> ({second_aspect_share:.1f}%){terms_note}"
     else:
-        aspect_phrase = f"<b>{top_aspect}</b>, accounting for <b>{top_aspect_share:.1f}%</b> of negative reviews (primarily <i>{top_issue}</i>)"
+        aspect_phrase = f"<b>{top_aspect}</b>, accounting for <b>{top_aspect_share:.1f}%</b> of negative reviews (primarily <i>{top_issue}</i>{terms_note})"
 
     if pos_pct >= 70.0:
         return (
@@ -201,61 +258,25 @@ def _generate_dynamic_summary(pos_pct: float, neu_pct: float, neg_pct: float, to
 
 
 def render():
-    df_raw = load_historical_dataset()
+    if not st.session_state.get("_hist_corpus_loaded"):
+        skel = st.empty()
+        with skel:
+            render_dashboard_skeleton()
+        df_raw = load_historical_dataset()
+        skel.empty()
+        st.session_state["_hist_corpus_loaded"] = True
+    else:
+        df_raw = load_historical_dataset()
 
     if df_raw.empty:
         st.error("Cannot load dataset. Please ensure backend/data/processed/amazon_all_beauty_reviews.csv exists.")
         return
 
-    sku_stats = _build_sku_stats(df_raw)
-    if sku_stats.empty:
+    selected_asin = get_selected_product_asin(df_raw)
+    if not selected_asin:
         st.warning("No products found in the active dataset.")
         return
 
-    total_catalog_skus = len(sku_stats)
-
-    render_page_header(
-        title="Product feedback intelligence",
-        subtitle="Granular SKU-level sentiment, root-cause breakdowns, and purchase confidence analytics",
-        badge_text="SKU drilldown",
-    )
-
-    f_col_tier, f_col_sort = st.columns([1.15, 1.35], gap="medium")
-    with f_col_tier:
-        sku_tier = st.segmented_control(
-            "SKU volume filter",
-            options=["10+ Reviews", "50+ Reviews", "All SKUs"],
-            default="10+ Reviews",
-            key="sku_tier_filter",
-        ) or "10+ Reviews"
-    with f_col_sort:
-        sku_sort = st.segmented_control(
-            "Sort SKUs by",
-            options=["Most Reviewed", "Highest Complaint %", "Lowest Star Rating"],
-            default="Most Reviewed",
-            key="sku_sort_order",
-        ) or "Most Reviewed"
-
-    min_rev = {"10+ Reviews": 10, "50+ Reviews": 50, "All SKUs": 1}.get(sku_tier, 10)
-    product_options, asin_lookup, matched_skus = _get_filtered_catalog(sku_stats, min_reviews=min_rev, sort_by=sku_sort)
-
-    render_html(f"""
-    <div style="display:flex;justify-content:space-between;align-items:center;margin:4px 0 6px;">
-        <span style="font-size:11px;font-weight:600;color:{TEXT_MUTED};text-transform:uppercase;letter-spacing:0.05em;">Select product ASIN</span>
-        <span style="font-size:11.5px;color:{TEXT_CAPTION};font-variant-numeric:tabular-nums;">{matched_skus:,} qualifying SKUs of {total_catalog_skus:,}</span>
-    </div>
-    """)
-
-    selected_option = st.selectbox(
-        "Search or select product ASIN",
-        options=product_options,
-        index=0,
-        help="Select any qualifying product ASIN from the Amazon 2023 dataset.",
-        label_visibility="collapsed",
-        key="sku_asin_selectbox",
-    )
-
-    selected_asin = asin_lookup.get(selected_option, product_options[0].split()[0])
     product_df = df_raw[df_raw["product"] == selected_asin].copy()
     total_reviews = len(product_df)
 
@@ -282,8 +303,9 @@ def render():
             date_coverage_str = f"{min_d.strftime('%b %Y')} – {max_d.strftime('%b %Y')}"
 
     neg_df = product_df[product_df["sentiment"] == "negative"]
-    aspect_summary, aspect_samples, _ = _analyze_product_aspects(neg_df)
+    aspect_summary, aspect_samples, _ = _analyze_product_aspects(neg_df, asin=selected_asin)
     summary_narrative = _generate_dynamic_summary(pos_pct, neu_pct, neg_pct, total_reviews, neg_count, aspect_summary)
+    verdict_label, verdict_col, verdict_bg, verdict_bdr = score_to_verdict(pos_pct)
 
     # Consolidated SKU identity bar + balanced 4-column KPI strip (avoids duplicate Volume card + cramped 5 cols)
     render_html(f"""
@@ -291,31 +313,32 @@ def render():
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
             <span style="color:{TEXT_MUTED};font-weight:600;">Selected ASIN</span>
             <span style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};color:{TEXT_PRIMARY};padding:2px 8px;border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;">{selected_asin}</span>
+            <span style="background:{verdict_bg};color:{verdict_col};border:1px solid {verdict_bdr};padding:2px 8px;border-radius:6px;font-size:11px;font-weight:600;">{verdict_label}</span>
         </div>
         <div style="display:flex;align-items:center;gap:16px;color:{TEXT_SECONDARY};font-variant-numeric:tabular-nums;">
             <span>Window: <b style="color:{TEXT_PRIMARY};">{date_coverage_str}</b></span>
             <span>Verified buyers: <b style="color:{SEMANTIC_POS};">{verified_pct:.1f}%</b></span>
         </div>
     </div>
-    <div style="width:100%;box-sizing:border-box;display:grid;grid-template-columns:repeat(4, 1fr);gap:12px;margin-bottom:14px;">
-        <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};box-shadow:{CARD_SHADOW};border-radius:12px;padding:16px 18px;">
+    <div class="kpi-grid-4">
+        <div style="background:{BG_SOFT_FILL};border-radius:12px;padding:16px 18px;">
             <div style="font-size:10.5px;font-weight:600;color:{TEXT_MUTED};text-transform:uppercase;letter-spacing:0.05em;">Reviews analyzed</div>
-            <div style="font-size:24px;font-weight:700;color:{TEXT_PRIMARY};margin:4px 0 3px;letter-spacing:-0.02em;font-variant-numeric:tabular-nums;">{total_reviews:,}</div>
-            <div style="font-size:11px;color:{TEXT_CAPTION};">100% SKU sample</div>
+            <div class="font-serif-num" style="font-size:26px;font-weight:500;color:{TEXT_PRIMARY};margin:4px 0 3px;">{total_reviews:,}</div>
+            <div style="font-size:11px;color:{TEXT_CAPTION};">Selected SKU corpus</div>
         </div>
-        <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};box-shadow:{CARD_SHADOW};border-radius:12px;padding:16px 18px;">
+        <div style="background:{BG_SOFT_FILL};border-radius:12px;padding:16px 18px;">
             <div style="font-size:10.5px;font-weight:600;color:{TEXT_MUTED};text-transform:uppercase;letter-spacing:0.05em;">Mean star rating</div>
-            <div style="font-size:24px;font-weight:700;color:{TEXT_PRIMARY};margin:4px 0 3px;letter-spacing:-0.02em;font-variant-numeric:tabular-nums;">{avg_rating:.2f} <span style="color:{SEMANTIC_NEU};font-size:14px;vertical-align:1px;">★</span></div>
+            <div class="font-serif-num" style="font-size:26px;font-weight:500;color:{TEXT_PRIMARY};margin:4px 0 3px;">{avg_rating:.2f} <span style="color:{SEMANTIC_NEU};font-size:14px;vertical-align:1px;">★</span></div>
             <div style="font-size:11px;color:{TEXT_CAPTION};">Out of 5.0 scale</div>
         </div>
-        <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};box-shadow:{CARD_SHADOW};border-radius:12px;padding:16px 18px;">
+        <div style="background:{BG_SOFT_FILL};border-radius:12px;padding:16px 18px;">
             <div style="font-size:10.5px;font-weight:600;color:{TEXT_MUTED};text-transform:uppercase;letter-spacing:0.05em;">Positive share</div>
-            <div style="font-size:24px;font-weight:700;color:{TEXT_PRIMARY};margin:4px 0 3px;letter-spacing:-0.02em;font-variant-numeric:tabular-nums;">{pos_pct:.1f}%</div>
+            <div class="font-serif-num" style="font-size:26px;font-weight:500;color:{TEXT_PRIMARY};margin:4px 0 3px;">{pos_pct:.1f}%</div>
             <div style="font-size:11px;color:{TEXT_CAPTION};display:flex;align-items:center;gap:5px;"><span style="width:6px;height:6px;border-radius:50%;background:{SEMANTIC_POS};display:inline-block;"></span>{pos_count:,} reviews</div>
         </div>
-        <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};box-shadow:{CARD_SHADOW};border-radius:12px;padding:16px 18px;">
+        <div style="background:{BG_SOFT_FILL};border-radius:12px;padding:16px 18px;">
             <div style="font-size:10.5px;font-weight:600;color:{TEXT_MUTED};text-transform:uppercase;letter-spacing:0.05em;">Negative share</div>
-            <div style="font-size:24px;font-weight:700;color:{TEXT_PRIMARY};margin:4px 0 3px;letter-spacing:-0.02em;font-variant-numeric:tabular-nums;">{neg_pct:.1f}%</div>
+            <div class="font-serif-num" style="font-size:26px;font-weight:500;color:{TEXT_PRIMARY};margin:4px 0 3px;">{neg_pct:.1f}%</div>
             <div style="font-size:11px;color:{TEXT_CAPTION};display:flex;align-items:center;gap:5px;"><span style="width:6px;height:6px;border-radius:50%;background:{SEMANTIC_NEG};display:inline-block;"></span>{neg_count:,} complaints</div>
         </div>
     </div>
@@ -334,6 +357,7 @@ def render():
                 score_pct=pos_pct,
                 total_reviews=total_reviews,
                 positive_count=pos_count,
+                distribution=compute_rating_distribution(product_df),
                 height=190,
                 show_pills=True,
             )
@@ -341,7 +365,7 @@ def render():
     with col_aspect:
         with st.container(border=True, height="stretch", key="chart_card_prod_aspect"):
             render_chart_card_header(
-                title="Aspect vibe donut",
+                title="Aspect friction share",
                 subtitle="Customer discussion share by negative aspect dimension",
             )
             if aspect_summary:
@@ -351,45 +375,22 @@ def render():
                 }
                 dom_aspect = aspect_summary[0]["aspect"]
                 dom_pct = round(aspect_summary[0]["share_pct"], 1)
+                render_aspect_donut(
+                    aspect_data=aspect_donut_data,
+                    dominant_aspect=dom_aspect,
+                    dominant_pct=dom_pct,
+                    height=265,
+                )
             else:
-                aspect_donut_data = {
-                    "Product Quality": 76.5,
-                    "Customer Service": 12.0,
-                    "Usability & Application": 7.5,
-                    "Performance": 4.0,
-                }
-                dom_aspect, dom_pct = "Product Quality", 76.5
+                render_html(
+                    f"""
+                    <div style="padding:56px 14px;text-align:center;color:{TEXT_MUTED};font-size:12.5px;line-height:1.5;">
+                        Zero negative reviews recorded for <b style="color:{TEXT_PRIMARY};">{html.escape(selected_asin)}</b> — no aspect friction detected.
+                    </div>
+                    """
+                )
 
-            render_aspect_donut(
-                aspect_data=aspect_donut_data,
-                dominant_aspect=dom_aspect,
-                dominant_pct=dom_pct,
-                height=265,
-            )
-
-    export_cols = [c for c in ["product", "rating", "sentiment", "verified_purchase", "title", "text"] if c in product_df.columns]
-    csv_bytes = product_df[export_cols].to_csv(index=False).encode("utf-8")
-
-    render_html(f"""
-    <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};box-shadow:{CARD_SHADOW};border-radius:12px;padding:16px 20px;margin-top:12px;margin-bottom:12px;">
-        <div style="font-size:11px;font-weight:600;color:{TEXT_MUTED};text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px;">
-            Product feedback interpretation
-        </div>
-        <div style="font-size:13px;color:{TEXT_SECONDARY};line-height:1.5;">
-            {summary_narrative}
-        </div>
-    </div>
-    """)
-
-    st.download_button(
-        label=f"Download product sentiment audit CSV ({selected_asin})",
-        data=csv_bytes,
-        file_name=f"product_audit_{selected_asin}.csv",
-        mime="text/csv",
-        width="stretch"
-    )
-
-    st.markdown("<div style='height:14px;'></div>", unsafe_allow_html=True)
+    st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
 
     col_pstar, col_ptrend = st.columns(2, gap="medium")
 
@@ -483,14 +484,11 @@ def render():
                 )
                 pt_q["q_str"] = pt_q["date_dt"].astype(str)
                 fig_pt = go.Figure()
-                fig_pt.add_trace(go.Scatter(x=pt_q["q_str"], y=pt_q["positive"], mode="lines+markers", name="Positive", line=dict(color=SEMANTIC_POS, width=2.0), marker=dict(size=4), fill="tozeroy", fillcolor="rgba(11,114,80,0.08)"))
-                fig_pt.add_trace(go.Scatter(x=pt_q["q_str"], y=pt_q["negative"], mode="lines+markers", name="Negative", line=dict(color=SEMANTIC_NEG, width=2.0), marker=dict(size=4), fill="tozeroy", fillcolor="rgba(190,18,60,0.08)"))
+                fig_pt.add_trace(go.Scatter(x=pt_q["q_str"], y=pt_q["positive"], mode="lines+markers", name="Positive", line=dict(color=SEMANTIC_POS, width=2.0), marker=dict(size=4), fill="tozeroy", fillcolor="rgba(30,107,80,0.09)"))
+                fig_pt.add_trace(go.Scatter(x=pt_q["q_str"], y=pt_q["negative"], mode="lines+markers", name="Negative", line=dict(color=SEMANTIC_NEG, width=2.0), marker=dict(size=4), fill="tozeroy", fillcolor="rgba(178,51,51,0.09)"))
                 all_q = list(pt_q["q_str"])
-                if len(all_q) > 7:
-                    step = max(1, len(all_q) // 6)
-                    tick_vals = all_q[::step]
-                    if all_q[-1] not in tick_vals:
-                        tick_vals.append(all_q[-1])
+                tick_vals = compute_clean_quarter_ticks(all_q, max_ticks=4)
+                if len(tick_vals) < len(all_q):
                     fig_pt.update_xaxes(tickmode="array", tickvals=tick_vals, ticktext=tick_vals)
                 fig_pt.update_layout(
                     height=175,
@@ -516,10 +514,16 @@ def render():
         for idx, item in enumerate(aspect_summary):
             pri = item["priority"]
             pri_color, pri_bg, pri_bdr = priority_style(pri)
-            radius_cls = "border-radius:0 0 10px 10px;" if idx == len(aspect_summary) - 1 else ""
+            border_b = "" if idx == len(aspect_summary) - 1 else f"border-bottom:1px solid {DIVIDER_FEED};"
+            terms_list = [html.escape(t) for t in (item.get("terms") or [])[:3]]
+            terms_sub = (
+                f"<div style='font-size:11px;color:{TEXT_CAPTION};margin-top:2px;'>Terms: {' · '.join(terms_list)}</div>"
+                if terms_list
+                else ""
+            )
             rows_html.append(f"""
-            <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};border-top:none;{radius_cls}padding:12px 14px;display:grid;grid-template-columns:1.8fr 1.1fr 1fr 1fr 2.4fr 3.6fr;gap:8px;align-items:center;font-size:12px;">
-                <div style="font-weight:600;color:{TEXT_PRIMARY};">{item['aspect']}</div>
+            <div style="background:{BG_CARD};{border_b}padding:12px 14px;display:grid;grid-template-columns:1.8fr 0.85fr 0.75fr 0.9fr 2.5fr 3.6fr;gap:8px;align-items:center;font-size:12px;">
+                <div style="font-weight:600;color:{TEXT_PRIMARY};">{html.escape(item['aspect'])}</div>
                 <div style="color:{TEXT_PRIMARY};font-family:'JetBrains Mono',monospace;">{item['count']:,}</div>
                 <div style="color:{TEXT_MUTED};font-family:'JetBrains Mono',monospace;">{item['share_pct']:.1f}%</div>
                 <div>
@@ -527,22 +531,27 @@ def render():
                         {pri.capitalize()}
                     </span>
                 </div>
-                <div style="color:{TEXT_SECONDARY};">{item['issue']}</div>
-                <div style="color:{TEXT_MUTED};line-height:1.4;">{item['action']}</div>
+                <div style="color:{TEXT_SECONDARY};">
+                    <div>{html.escape(item['issue'])}</div>
+                    {terms_sub}
+                </div>
+                <div style="color:{TEXT_MUTED};line-height:1.4;">{html.escape(item['action'])}</div>
             </div>
             """)
 
         render_html(f"""
-        <div style="box-shadow:{CARD_SHADOW};border-radius:10px;margin-bottom:16px;">
-            <div style="background:{BG_INSET};border:1px solid {BORDER_SUBTLE};border-radius:10px 10px 0 0;padding:10px 14px;display:grid;grid-template-columns:1.8fr 1.1fr 1fr 1fr 2.4fr 3.6fr;gap:8px;font-size:10.5px;font-weight:600;color:{TEXT_MUTED};text-transform:uppercase;letter-spacing:0.05em;">
-                <div>Aspect</div>
-                <div>Neg reviews</div>
-                <div>Share</div>
-                <div>Priority</div>
-                <div>Customer issue</div>
-                <div>Suggested action</div>
+        <div style="overflow-x:auto;border:1px solid {BORDER_SUBTLE};border-radius:14px;margin-bottom:16px;background:{BG_CARD};">
+            <div style="min-width:740px;">
+                <div style="background:{BG_SOFT_FILL};border-bottom:1px solid {BORDER_SUBTLE};padding:10px 14px;display:grid;grid-template-columns:1.8fr 0.85fr 0.75fr 0.9fr 2.5fr 3.6fr;gap:8px;font-size:10.5px;font-weight:600;color:{TEXT_MUTED};text-transform:uppercase;letter-spacing:0.05em;">
+                    <div>Aspect</div>
+                    <div>Neg reviews</div>
+                    <div>Share</div>
+                    <div>Priority</div>
+                    <div>Customer issue</div>
+                    <div>Suggested action</div>
+                </div>
+                {"".join(rows_html)}
             </div>
-            {"".join(rows_html)}
         </div>
         """)
 
@@ -557,61 +566,69 @@ def render():
 
         sample_evidence = aspect_samples.get(selected_evidence_aspect, [])
         if sample_evidence:
+            ev_rows = []
             for s_row in sample_evidence[:4]:
                 r_rating = float(s_row.get("rating", 1.0))
                 r_text = str(s_row.get("text", "")).strip()
                 r_title = str(s_row.get("title", "")).strip()
-                r_date = str(s_row.get("date", "N/A"))
+                r_date = str(s_row.get("date", "N/A"))[:10]
                 r_verified = bool(s_row.get("verified_purchase", False))
 
                 intel = extract_aspects_and_issues(r_text, sentiment="negative", rating=r_rating)
-                ver_str = f'<span style="color:{ACCENT_DATA};font-size:11px;font-weight:600;">✓ Verified purchase</span>' if r_verified else ""
-
-                safe_title = html.escape(r_title)
-                safe_text = html.escape(r_text)
+                ver_badge = (
+                    f'<span style="color:{SEMANTIC_POS};font-size:11px;font-weight:600;">✓ Verified</span>'
+                    if r_verified else ""
+                )
                 neg_c, neg_bg, neg_bdr = sentiment_style("NEGATIVE")
                 pcol, _, _ = priority_style(intel["priority"])
-
-                render_html(f"""
-                <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};box-shadow:{CARD_SHADOW};border-radius:10px;padding:15px 18px;margin-bottom:10px;">
-                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                        <div style="display:flex;align-items:center;gap:10px;">
-                            <span style="color:{SEMANTIC_NEU};font-size:13px;">{_star_icons(r_rating)}</span>
-                            <span style="background:{neg_bg};color:{neg_c};border:1px solid {neg_bdr};border-radius:5px;padding:2px 8px;font-size:11px;font-weight:600;">Negative</span>
-                            {ver_str}
-                        </div>
-                        <div style="font-size:11px;color:{TEXT_CAPTION};font-family:'JetBrains Mono',monospace;">{r_date[:10]}</div>
-                    </div>
-                    {f'<div style="font-size:14px;font-weight:600;color:{TEXT_PRIMARY};margin-bottom:4px;">{safe_title}</div>' if safe_title else ''}
-                    <div style="font-size:13px;color:{TEXT_SECONDARY};line-height:1.5;margin-bottom:8px;">
-                        "{safe_text}"
-                    </div>
-                    <div style="display:flex;gap:14px;font-size:11.5px;color:{TEXT_MUTED};border-top:1px solid {BORDER_SUBTLE};padding-top:8px;">
-                        <span>Aspect: <b style="color:{TEXT_PRIMARY};">{selected_evidence_aspect}</b></span>
-                        <span>Issue: <b style="color:{TEXT_PRIMARY};">{intel['issue']}</b></span>
-                        <span>Priority: <b style="color:{pcol};">{intel['priority'].capitalize()}</b></span>
-                    </div>
-                </div>
-                """)
+                tags_html = (
+                    f'<span><b style="color:{TEXT_PRIMARY};">Aspect:</b> {html.escape(selected_evidence_aspect)}</span>'
+                    f'<span style="color:{TEXT_CAPTION};">·</span>'
+                    f'<span><b style="color:{TEXT_PRIMARY};">Issue:</b> {html.escape(intel["issue"])}</span>'
+                    f'<span style="color:{TEXT_CAPTION};">·</span>'
+                    f'<span style="color:{pcol};font-weight:600;">● {intel["priority"].capitalize()} priority</span>'
+                )
+                cleaned_ev, _ = clean_display_snippet(r_text)
+                ev_rows.append(
+                    editorial_feed_row_html(
+                        date_label=r_date,
+                        rating_html=f'<span style="color:{SEMANTIC_NEU};font-size:12.5px;">{_star_icons(r_rating)}</span>',
+                        sentiment_label="Negative",
+                        badge_color=neg_c,
+                        badge_bg=neg_bg,
+                        badge_border=neg_bdr,
+                        quote_html=f'"{html.escape(cleaned_ev)}"',
+                        title_text=r_title,
+                        tags_html=tags_html,
+                        meta_right_html=ver_badge,
+                    )
+                )
+            render_html(wrap_editorial_feed_sheet("".join(ev_rows)))
 
     render_section_heading(
         title="Cross-product benchmarking",
         subtitle="Compare sentiment composition across up to 4 beauty SKUs side-by-side",
     )
 
-    top_comparison_options = product_options[:10]
-    default_selected = top_comparison_options[:3]
+    sku_stats_cmp = build_sku_stats_cached(df_raw)
+    cmp_options, cmp_lookup, _ = get_filtered_sku_catalog(
+        sku_stats_cmp,
+        min_reviews=10,
+        sort_by="Most Reviewed",
+    )
+    default_selected = cmp_options[:3]
+    if "compare_multiselect" not in st.session_state:
+        st.session_state["compare_multiselect"] = default_selected
 
     selected_compare_options = st.multiselect(
         "Select SKUs to compare (max 4)",
-        options=product_options,
-        default=default_selected,
+        options=cmp_options,
         max_selections=4,
-        key="compare_multiselect"
+        key="compare_multiselect",
     )
 
     if selected_compare_options:
-        compare_asins = [asin_lookup.get(opt, opt.split()[0]) for opt in selected_compare_options]
+        compare_asins = [cmp_lookup.get(opt, opt.split()[0]) for opt in selected_compare_options]
         compare_df = df_raw[df_raw["product"].isin(compare_asins)].copy()
 
         comp_stats = []
@@ -673,21 +690,28 @@ def render():
     if f_verified:
         feed_df = feed_df[feed_df["verified_purchase"] == True]
     if f_aspect != "All":
-        kws = ASPECT_KEYWORDS.get(f_aspect, [])
-        feed_df = feed_df[feed_df["text"].str.lower().apply(lambda t: any(k in str(t) for k in kws))]
+        feed_df = feed_df[
+            feed_df["text"].apply(
+                lambda t: f_aspect in extract_aspects_and_issues(str(t)).get("all_aspects", [])
+            )
+        ]
 
     feed_count = len(feed_df)
-    st.caption(f"Showing **{min(15, feed_count)}** of **{feed_count:,}** matching reviews for `{selected_asin}`")
+    render_eyebrow_bar(
+        f"ASIN {selected_asin} feed",
+        f"Showing {min(15, feed_count)} of {feed_count:,} matching reviews",
+    )
 
     if feed_count == 0:
         st.info("No reviews match the selected feed filters.")
     else:
+        feed_rows = []
         for _, row in feed_df.head(15).iterrows():
             r_rating = float(row.get("rating", 5.0))
             r_sent = str(row.get("sentiment", "neutral")).upper()
             r_text = str(row.get("text", "")).strip()
             r_title = str(row.get("title", "")).strip()
-            r_date = str(row.get("date", "N/A"))
+            r_date = str(row.get("date", "N/A"))[:10]
             r_verified = bool(row.get("verified_purchase", False))
 
             intel = extract_aspects_and_issues(r_text, sentiment=r_sent.lower(), rating=r_rating)
@@ -695,35 +719,55 @@ def render():
             p_color, _, _ = priority_style(intel["priority"])
 
             ver_badge = (
-                f'<span style="background:{ACCENT_DATA_SOFT};color:{ACCENT_DATA};border:1px solid {ACCENT_DATA_BORDER};border-radius:4px;padding:1px 6px;font-size:10px;font-weight:600;">Verified</span>'
+                f'<span style="color:{SEMANTIC_POS};font-size:11px;font-weight:600;">✓ Verified</span>'
                 if r_verified else ""
             )
+            rating_html = f'<span style="color:{SEMANTIC_NEU};font-size:12.5px;">{_star_icons(r_rating)}</span> <span style="color:{TEXT_MUTED};font-size:10.5px;font-family:\'JetBrains Mono\',monospace;">{r_rating:.1f}/5</span>'
+            tags_html = (
+                f'<span><b style="color:{TEXT_PRIMARY};">Aspect:</b> {html.escape(intel["primary_aspect"])}</span>'
+                f'<span style="color:{TEXT_CAPTION};">·</span>'
+                f'<span><b style="color:{TEXT_PRIMARY};">Issue:</b> {html.escape(intel["issue"])}</span>'
+                f'<span style="color:{TEXT_CAPTION};">·</span>'
+                f'<span style="color:{p_color};font-weight:600;">● {intel["priority"].capitalize()} priority</span>'
+            )
+            cleaned_feed, _ = clean_display_snippet(r_text)
+            feed_rows.append(
+                editorial_feed_row_html(
+                    date_label=r_date,
+                    rating_html=rating_html,
+                    sentiment_label=r_sent.capitalize(),
+                    badge_color=sent_color,
+                    badge_bg=sent_bg,
+                    badge_border=sent_bdr,
+                    quote_html=f'"{html.escape(cleaned_feed)}"',
+                    title_text=r_title,
+                    tags_html=tags_html,
+                    meta_right_html=ver_badge,
+                )
+            )
+        render_html(wrap_editorial_feed_sheet("".join(feed_rows)))
 
-            safe_feed_title = html.escape(r_title)
-            safe_feed_text = html.escape(r_text)
+    export_cols = [c for c in ["product", "rating", "sentiment", "verified_purchase", "title", "text"] if c in product_df.columns]
+    csv_bytes = product_df[export_cols].to_csv(index=False).encode("utf-8")
 
-            render_html(f"""
-            <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};box-shadow:{CARD_SHADOW};border-radius:10px;padding:14px 18px;margin-bottom:10px;">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                    <div style="display:flex;align-items:center;gap:8px;">
-                        <span style="color:{SEMANTIC_NEU};font-size:13px;">{_star_icons(r_rating)}</span>
-                        <span style="color:{TEXT_MUTED};font-size:11px;font-family:'JetBrains Mono',monospace;">{r_rating:.1f}/5</span>
-                        <span style="background:{sent_bg};color:{sent_color};border:1px solid {sent_bdr};border-radius:5px;padding:1px 7px;font-size:10.5px;font-weight:600;">{r_sent.capitalize()}</span>
-                        {ver_badge}
-                    </div>
-                    <div style="font-size:11px;color:{TEXT_CAPTION};font-family:'JetBrains Mono',monospace;">{r_date[:10]}</div>
-                </div>
-                {f'<div style="font-size:13.5px;font-weight:600;color:{TEXT_PRIMARY};margin-bottom:4px;">{safe_feed_title}</div>' if safe_feed_title else ''}
-                <div style="font-size:12.5px;color:{TEXT_SECONDARY};line-height:1.5;margin-bottom:8px;">
-                    "{safe_feed_text}"
-                </div>
-                <div style="display:flex;gap:14px;font-size:11px;color:{TEXT_MUTED};border-top:1px solid {BORDER_SUBTLE};padding-top:6px;flex-wrap:wrap;">
-                    <span>Aspect: <b style="color:{TEXT_PRIMARY};">{intel['primary_aspect']}</b></span>
-                    <span>Issue: <b style="color:{TEXT_PRIMARY};">{intel['issue']}</b></span>
-                    <span>Priority: <b style="color:{p_color};">{intel['priority'].capitalize()}</b></span>
-                </div>
-            </div>
-            """)
+    render_html(f"""
+    <div style="background:{BG_CARD};border:1px solid {BORDER_SUBTLE};border-radius:14px;padding:16px 20px;margin-top:6px;margin-bottom:12px;">
+        <div style="font-size:11px;font-weight:600;color:{TEXT_MUTED};text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px;">
+            Product feedback interpretation
+        </div>
+        <div style="font-size:13px;color:{TEXT_SECONDARY};line-height:1.55;">
+            {summary_narrative}
+        </div>
+    </div>
+    """)
+
+    st.download_button(
+        label=f"Download product sentiment audit CSV ({selected_asin})",
+        data=csv_bytes,
+        file_name=f"product_audit_{selected_asin}.csv",
+        mime="text/csv",
+        width="stretch",
+    )
 
 
 if __name__ == "__main__":

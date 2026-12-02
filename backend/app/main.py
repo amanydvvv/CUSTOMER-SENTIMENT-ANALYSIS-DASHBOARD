@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+import threading
 from fastapi import FastAPI, Depends
 from sqlalchemy.orm import Session
 from typing import List, Dict, Any
@@ -5,16 +7,43 @@ from app.api import predict, reviews, stats, places, auth
 from app.db.database import engine, Base, get_db
 from app.db.models import ModelMetric
 from app.schemas import ModelMetricResponse
-from app.ml.distilbert_model import get_distilbert_status, is_distilbert_available
+from app.ml.distilbert_model import (
+    get_distilbert_status,
+    is_distilbert_available,
+    is_distilbert_cached,
+    _load_pipeline,
+)
 from app.ml.keybert_extractor import is_keybert_available
+from app.ml.registry import get_tfidf_artifacts
 
 # Ensure tables are created
 Base.metadata.create_all(bind=engine)
 
+
+def _warm_distilbert_background():
+    """Silently pre-warm cached local DistilBERT pipeline without blocking API boot."""
+    try:
+        _load_pipeline()
+    except Exception:
+        pass
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    try:
+        get_tfidf_artifacts()
+    except Exception:
+        pass
+    if is_distilbert_cached() and not is_distilbert_available():
+        threading.Thread(target=_warm_distilbert_background, daemon=True).start()
+    yield
+
+
 app = FastAPI(
     title="Customer Feedback Intelligence API",
     description="FastAPI backend for real-time customer feedback intelligence, sentiment analysis, and model metrics.",
-    version="2.0.0"
+    version="2.0.0",
+    lifespan=lifespan,
 )
 
 # Core feature routers

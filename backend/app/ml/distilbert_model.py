@@ -14,53 +14,80 @@ Model used: lxyuan/distilbert-base-multilingual-cased-sentiments-student
 """
 
 import os
+import threading
 import time
 from typing import Optional, Dict, Tuple
 
-# Lazy globals — loaded once on first call
+# Lazy globals — loaded once cleanly with thread lock
 _pipeline = None
 _load_error: Optional[str] = None
+_load_lock = threading.Lock()
 
 # Model identifier from HuggingFace Hub
 DISTILBERT_MODEL_ID = "lxyuan/distilbert-base-multilingual-cased-sentiments-student"
 
-# Label normalization — maps HuggingFace labels to our schema
+# Label normalization — maps lowercased HuggingFace labels to our schema
 LABEL_MAP = {
     "positive": "positive",
     "neutral":  "neutral",
     "negative": "negative",
-    "LABEL_0":  "negative",   # fallback if model uses numeric labels
-    "LABEL_1":  "neutral",
-    "LABEL_2":  "positive",
+    "label_0":  "negative",   # fallback if model uses numeric labels
+    "label_1":  "neutral",
+    "label_2":  "positive",
 }
 
 
 def _load_pipeline():
     """
-    Lazy-load the HuggingFace sentiment pipeline.
-    First call downloads the model (~268MB, cached).
-    Subsequent calls use the cache.
+    Lazy-load the HuggingFace sentiment pipeline safely across threads.
+    First call downloads the model (~268MB, cached); subsequent calls reuse it.
     """
     global _pipeline, _load_error
     if _pipeline is not None:
         return _pipeline
-    if _load_error is not None:
-        raise RuntimeError(_load_error)
-
-    try:
-        from transformers import pipeline
-        _pipeline = pipeline(
-            task="text-classification",
-            model=DISTILBERT_MODEL_ID,
-            return_all_scores=True,   # get probabilities for all 3 classes
-            device=-1,                # -1 = CPU (no GPU required)
-            truncation=True,
-            max_length=512,
-        )
-        return _pipeline
-    except Exception as e:
-        _load_error = str(e)
-        raise RuntimeError(f"DistilBERT failed to load: {e}")
+    with _load_lock:
+        if _pipeline is not None:
+            return _pipeline
+        if _load_error is not None:
+            raise RuntimeError(_load_error)
+        try:
+            from transformers import (
+                AutoModelForSequenceClassification,
+                AutoTokenizer,
+                pipeline,
+            )
+            cached = is_distilbert_cached()
+            if cached:
+                model_obj = AutoModelForSequenceClassification.from_pretrained(
+                    DISTILBERT_MODEL_ID,
+                    local_files_only=True,
+                )
+                tok_obj = AutoTokenizer.from_pretrained(
+                    DISTILBERT_MODEL_ID,
+                    local_files_only=True,
+                )
+                _pipeline = pipeline(
+                    task="text-classification",
+                    model=model_obj,
+                    tokenizer=tok_obj,
+                    top_k=None,           # return probabilities for all 3 classes cleanly
+                    device=-1,            # -1 = CPU (no GPU required)
+                    truncation=True,
+                    max_length=512,
+                )
+            else:
+                _pipeline = pipeline(
+                    task="text-classification",
+                    model=DISTILBERT_MODEL_ID,
+                    top_k=None,           # return probabilities for all 3 classes cleanly
+                    device=-1,            # -1 = CPU (no GPU required)
+                    truncation=True,
+                    max_length=512,
+                )
+            return _pipeline
+        except Exception as e:
+            _load_error = str(e)
+            raise RuntimeError(f"DistilBERT failed to load: {e}")
 
 
 def predict_distilbert(
@@ -76,31 +103,24 @@ def predict_distilbert(
         - confidence:  float 0-1, winning class probability
         - all_scores:  dict with probabilities for all 3 classes
                        e.g. {"positive": 0.78, "neutral": 0.14, "negative": 0.08}
-
-    If confidence < threshold, the caller should fall back to TF-IDF model.
     """
     if not text or not str(text).strip():
         return "neutral", None, None
 
     try:
         clf = _load_pipeline()
-        start = time.time()
-        raw = clf(str(text)[:512])   # truncate to model's max length
-        elapsed_ms = (time.time() - start) * 1000
+        raw = clf(str(text))
 
-        # raw is a list of lists: [[{label, score}, ...]]
-        scores_list = raw[0] if isinstance(raw[0], list) else raw
+        scores_list = raw[0] if isinstance(raw, list) and raw and isinstance(raw[0], list) else raw
 
-        # Build normalized scores dict
         all_scores = {}
         for item in scores_list:
-            label_raw = item["label"].lower()
+            label_raw = str(item.get("label", "")).lower()
             label_norm = LABEL_MAP.get(label_raw, label_raw)
-            all_scores[label_norm] = round(float(item["score"]), 4)
+            all_scores[label_norm] = round(float(item.get("score", 0.0)), 4)
 
-        # Pick winning class
         best_label = max(all_scores, key=all_scores.get)
-        confidence  = all_scores[best_label]
+        confidence = all_scores[best_label]
 
         return best_label, confidence, all_scores
 
@@ -119,10 +139,23 @@ def is_distilbert_available() -> bool:
     return _pipeline is not None
 
 
+def is_distilbert_cached() -> bool:
+    """Check in <5ms whether DistilBERT weights exist in the local HuggingFace cache."""
+    if _pipeline is not None:
+        return True
+    try:
+        from huggingface_hub import try_to_load_from_cache
+        cfg = try_to_load_from_cache(DISTILBERT_MODEL_ID, "config.json")
+        return bool(cfg) and os.path.exists(str(cfg))
+    except Exception:
+        return False
+
+
 def get_distilbert_status() -> Dict:
     """Return status dict for /health endpoint."""
     return {
         "model_id": DISTILBERT_MODEL_ID,
         "loaded": _pipeline is not None,
+        "cached_locally": is_distilbert_cached(),
         "load_error": _load_error,
     }

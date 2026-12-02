@@ -3,13 +3,14 @@ vibe_meter.py
 ─────────────
 Visual analytics components for consumer intelligence dashboards.
 
-Provides two Plotly chart functions styled with the Alabaster & Editorial Cobalt palette:
+Provides two Plotly chart functions styled with the Warm Stone Linen & Editorial Espresso palette:
   - render_purchase_meter(): 180-degree semicircular gauge showing purchase confidence
-    across 4 tiers (Avoid / Mixed / Buy / Top Tier) with restrained tier pills.
+    across 4 tiers (Avoid / Mixed / Buy / Top Tier) with restrained inline dot legend.
   - render_aspect_donut(): Hollow donut chart showing aspect discussion distribution
-    with a tonal cobalt-to-periwinkle ramp highlighting the dominant aspect.
+    with an espresso-to-sandstone tonal ramp highlighting the dominant aspect.
 """
 
+import pandas as pd
 import streamlit as st
 import plotly.graph_objects as go
 
@@ -18,6 +19,7 @@ try:
         BG_CARD,
         BG_SOFT_FILL,
         BORDER_SUBTLE,
+        BORDER_STRONG,
         TEXT_PRIMARY,
         TEXT_SECONDARY,
         TEXT_MUTED,
@@ -41,6 +43,7 @@ except ImportError:
         BG_CARD,
         BG_SOFT_FILL,
         BORDER_SUBTLE,
+        BORDER_STRONG,
         TEXT_PRIMARY,
         TEXT_SECONDARY,
         TEXT_MUTED,
@@ -67,6 +70,26 @@ _TOPTIER_COLOR = SEMANTIC_TOP_TIER
 _HIDDEN_COLOR = "rgba(0,0,0,0)"
 
 
+def compute_rating_distribution(df: pd.DataFrame | None) -> dict | None:
+    """Compute genuine 4-tier star distribution (1-2★ Avoid, 3★ Mixed, 4★ Buy, 5★ Top tier)."""
+    if df is None or df.empty or "rating" not in df.columns:
+        return None
+    ratings = pd.to_numeric(df["rating"], errors="coerce").dropna()
+    n = len(ratings)
+    if n == 0:
+        return None
+    avoid = float((ratings <= 2.0).sum() / n * 100.0)
+    mixed = float(((ratings > 2.0) & (ratings < 4.0)).sum() / n * 100.0)
+    buy = float(((ratings >= 4.0) & (ratings < 4.5)).sum() / n * 100.0)
+    toptier = float((ratings >= 4.5).sum() / n * 100.0)
+    return {
+        "avoid": round(avoid, 1),
+        "mixed": round(mixed, 1),
+        "buy": round(buy, 1),
+        "toptier": round(toptier, 1),
+    }
+
+
 def _score_to_tier(score_pct: float):
     """Map a 0-100 confidence score to (tier_label, tier_color, soft_bg, border)."""
     if score_pct < 35:
@@ -79,6 +102,11 @@ def _score_to_tier(score_pct: float):
         return "Top tier", _TOPTIER_COLOR, SEMANTIC_TOP_TIER_SOFT, SEMANTIC_TOP_TIER_BORDER
 
 
+def score_to_verdict(score_pct: float):
+    """Public wrapper returning (verdict_label, color, soft_bg, border_color) for a confidence score."""
+    return _score_to_tier(float(score_pct))
+
+
 def render_purchase_meter(
     score_pct: float,
     total_reviews: int,
@@ -86,6 +114,7 @@ def render_purchase_meter(
     distribution: dict = None,
     height: int = 190,
     show_pills: bool = True,
+    surface_bg: str = BG_CARD,
 ):
     """Render a semicircular Purchase Confidence Meter gauge."""
     score_pct = max(0.0, min(100.0, float(score_pct)))
@@ -130,7 +159,7 @@ def render_purchase_meter(
                 direction="clockwise",
                 marker=dict(
                     colors=colors,
-                    line=dict(color=BG_CARD, width=3),
+                    line=dict(color=surface_bg, width=3),
                 ),
                 textinfo="none",
                 hovertemplate="%{label}: %{value:.1f}%<extra></extra>",
@@ -148,8 +177,8 @@ def render_purchase_meter(
         annotations=[
             dict(
                 text=(
-                    f"<b><span style='font-size:29px;color:{TEXT_PRIMARY};'>"
-                    f"{score_pct:.1f}%</span></b><br>"
+                    f"<span style='font-size:30px;color:{TEXT_PRIMARY};font-family:Newsreader,Georgia,serif;font-weight:500;'>"
+                    f"{score_pct:.1f}%</span><br>"
                     f"<span style='font-size:11px;color:{TEXT_MUTED};font-weight:500;'>"
                     f"{positive_count:,} / {total_reviews:,} positive</span>"
                 ),
@@ -167,28 +196,17 @@ def render_purchase_meter(
 
     if show_pills:
         pills_html = (
-            "<div style='display:flex;justify-content:center;gap:6px;flex-wrap:wrap;"
-            "margin-top:-14px;margin-bottom:6px;'>"
-            f"<span style='background:{BG_SOFT_FILL};border:1px solid {BORDER_SUBTLE};"
-            f"color:{TEXT_SECONDARY};font-size:11px;font-weight:500;padding:3px 9px;border-radius:6px;font-variant-numeric:tabular-nums;'>"
-            f"<span style='color:{_AVOID_COLOR};'>●</span> Avoid {avoid_v:.0f}%</span>"
-            f"<span style='background:{BG_SOFT_FILL};border:1px solid {BORDER_SUBTLE};"
-            f"color:{TEXT_SECONDARY};font-size:11px;font-weight:500;padding:3px 9px;border-radius:6px;font-variant-numeric:tabular-nums;'>"
-            f"<span style='color:{_MIXED_COLOR};'>●</span> Mixed {mixed_v:.0f}%</span>"
-            f"<span style='background:{BG_SOFT_FILL};border:1px solid {BORDER_SUBTLE};"
-            f"color:{TEXT_SECONDARY};font-size:11px;font-weight:500;padding:3px 9px;border-radius:6px;font-variant-numeric:tabular-nums;'>"
-            f"<span style='color:{_BUY_COLOR};'>●</span> Buy {buy_v:.0f}%</span>"
-            f"<span style='background:{BG_SOFT_FILL};border:1px solid {BORDER_SUBTLE};"
-            f"color:{TEXT_SECONDARY};font-size:11px;font-weight:500;padding:3px 9px;border-radius:6px;font-variant-numeric:tabular-nums;'>"
-            f"<span style='color:{_TOPTIER_COLOR};'>●</span> Top tier {toptier_v:.0f}%</span>"
+            "<div style='display:flex;justify-content:center;gap:12px;flex-wrap:wrap;"
+            "margin-top:-12px;margin-bottom:6px;font-size:11.5px;color:{TEXT_SECONDARY};font-variant-numeric:tabular-nums;'>"
+            f"<span><span style='color:{_AVOID_COLOR};'>●</span> Avoid {avoid_v:.0f}%</span>"
+            f"<span><span style='color:{_MIXED_COLOR};'>●</span> Mixed {mixed_v:.0f}%</span>"
+            f"<span><span style='color:{_BUY_COLOR};'>●</span> Buy {buy_v:.0f}%</span>"
+            f"<span><span style='color:{_TOPTIER_COLOR};'>●</span> Top tier {toptier_v:.0f}%</span>"
             "</div>"
-            "<div style='text-align:center;margin-bottom:4px;'>"
-            f"<span style='background:{tier_bg};border:1px solid {tier_bdr};"
-            f"color:{tier_color};font-size:11px;font-weight:600;"
-            f"padding:3px 12px;border-radius:6px;letter-spacing:0.02em;'>"
-            f"Verdict: {tier_label}</span></div>"
+            "<div style='text-align:center;margin-bottom:4px;font-size:12px;color:{TEXT_MUTED};'>"
+            f"Verdict: <b style='color:{tier_color};'>{tier_label}</b></div>"
         )
-        st.markdown(pills_html, unsafe_allow_html=True)
+        st.markdown(pills_html.format(TEXT_SECONDARY=TEXT_SECONDARY, TEXT_MUTED=TEXT_MUTED), unsafe_allow_html=True)
 
 
 def render_aspect_donut(
@@ -196,6 +214,7 @@ def render_aspect_donut(
     dominant_aspect: str = None,
     dominant_pct: float = None,
     height: int = 265,
+    surface_bg: str = BG_CARD,
 ):
     """Render a hollow donut chart highlighting the dominant friction dimension."""
     if not aspect_data:
@@ -215,7 +234,7 @@ def render_aspect_donut(
     values = list(aspect_data.values())
     colors = list(ASPECT_DONUT_PALETTE[: len(labels)])
     while len(colors) < len(labels):
-        colors.append("#CBD5E1")
+        colors.append(BORDER_STRONG)
 
     if len(dominant_aspect) > 9 and " " in dominant_aspect:
         words = dominant_aspect.split(" ")
@@ -233,7 +252,7 @@ def render_aspect_donut(
                 domain=dict(x=[0.0, 0.64], y=[0.04, 0.96]),
                 marker=dict(
                     colors=colors,
-                    line=dict(color=BG_CARD, width=2.5),
+                    line=dict(color=surface_bg, width=2.5),
                 ),
                 textinfo="none",
                 hovertemplate="%{label}: %{value:.1f}%<extra></extra>",
@@ -264,19 +283,26 @@ def render_aspect_donut(
             dict(
                 text=(
                     f"<span style='font-size:10px;color:{TEXT_MUTED};font-weight:600;letter-spacing:0.04em;'>Top aspect</span><br>"
-                    f"<b><span style='font-size:13.5px;color:{TEXT_PRIMARY};line-height:1.25;'>"
-                    f"{formatted_aspect}</span></b><br>"
-                    f"<span style='font-size:13px;color:{dominant_color};font-weight:700;font-family:JetBrains Mono,monospace;'>"
-                    f"{dominant_pct:.1f}%</span>"
+                    f"<b><span style='font-size:12.5px;color:{TEXT_PRIMARY};'>{formatted_aspect}</span></b>"
                 ),
                 x=0.32,
-                y=0.5,
+                y=0.51,
                 font=dict(family="Inter, -apple-system, sans-serif", size=12, color=TEXT_PRIMARY),
                 showarrow=False,
                 align="center",
                 xanchor="center",
-                yanchor="middle",
-            )
+                yanchor="bottom",
+            ),
+            dict(
+                text=f"<span style='font-family:Newsreader,Georgia,serif;font-size:20px;font-weight:500;color:{dominant_color};'>{dominant_pct:.1f}%</span>",
+                x=0.32,
+                y=0.45,
+                font=dict(family="Newsreader, Georgia, serif", size=20, color=dominant_color),
+                showarrow=False,
+                align="center",
+                xanchor="center",
+                yanchor="top",
+            ),
         ],
     )
 
