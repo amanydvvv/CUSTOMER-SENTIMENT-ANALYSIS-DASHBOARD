@@ -2,12 +2,10 @@
 4_model_comparison.py
 ─────────────────────
 Model Performance & Comparison page ("Benchmark Zoo").
-Two tabs styled with unified Alabaster & Editorial Cobalt chart cards:
-  01 · Benchmark Metrics  — Multi-metric charts, recall-normalized confusion matrices
-  02 · Sample Inspector   — Live inference on held-out test split
+Multi-metric benchmark cards, latency profile, and recall-normalized confusion matrices
+styled with unified Warm Stone Linen & Editorial Espresso chart cards.
 """
 
-import html
 import numpy as np
 import pandas as pd
 import plotly.express as px
@@ -18,38 +16,23 @@ from frontend.ui_utils import (
     render_html,
     render_chart_card_header,
     render_section_heading,
-    render_eyebrow_bar,
-    render_batch_skeleton,
-    clean_display_snippet,
-    editorial_feed_row_html,
-    wrap_editorial_feed_sheet,
 )
 from frontend.api_client import load_model_metrics
 from frontend.data_loader import load_eval_results
-from frontend.unseen_review_loader import load_unseen_reviews
-from frontend.components.aspect_analyzer import extract_aspects_and_issues
 from frontend.theme import (
     BG_CARD,
     BG_SOFT_FILL,
     BORDER_SUBTLE,
-    DIVIDER_FEED,
     GRID_LINE,
     TEXT_PRIMARY,
     TEXT_SECONDARY,
     TEXT_MUTED,
     TEXT_CAPTION,
-    ACCENT_PRIMARY,
     SEMANTIC_POS,
     SEMANTIC_POS_SOFT,
     SEMANTIC_POS_BORDER,
-    SEMANTIC_NEU,
-    SEMANTIC_NEU_SOFT,
-    SEMANTIC_NEU_BORDER,
-    SEMANTIC_NEG,
     BENCHMARK_METRIC_COLORS,
     CONFUSION_COLORSCALE,
-    sentiment_style,
-    priority_style,
 )
 
 
@@ -265,155 +248,6 @@ def _render_benchmark_tab(eval_data):
                     st.plotly_chart(fig_cm, width="stretch", config={"displayModeBar": False})
 
 
-def _render_sample_inspector_tab():
-    """Tab 02 · Sample Inspector: live inference on held-out test split."""
-    render_section_heading(
-        title="Model validation on held-out split (20%)",
-        subtitle="Stratified unseen partition (random_state=42) withheld from training — audit label agreement and discrepancies",
-    )
-
-    col_m, col_n = st.columns([2, 1], gap="medium")
-    with col_m:
-        model_choice = st.selectbox(
-            "Evaluation model",
-            ["balanced_logistic_regression", "logistic_regression", "linearsvc"],
-            format_func=lambda x: {
-                "balanced_logistic_regression": "Balanced Logistic Regression (Handles Class Imbalance)",
-                "logistic_regression": "Standard Logistic Regression",
-                "linearsvc": "LinearSVC (High Accuracy)",
-            }.get(x, x),
-            key="unseen_model_select_bz",
-        )
-    with col_n:
-        n_samples = st.selectbox("Sample size", [50, 100, 200], index=1, key="unseen_n_samples_bz")
-
-    insp_slot = st.empty()
-    with insp_slot:
-        render_batch_skeleton()
-    df_unseen = load_unseen_reviews(n_samples=n_samples, model_name=model_choice)
-    insp_slot.empty()
-
-    if df_unseen.empty:
-        st.error("Could not load held-out reviews. Ensure model artifacts exist in backend/models/.")
-        return
-
-    total_u = len(df_unseen)
-    pos_u = int((df_unseen["sentiment"] == "positive").sum())
-    neu_u = int((df_unseen["sentiment"] == "neutral").sum())
-    neg_u = int((df_unseen["sentiment"] == "negative").sum())
-    mism_u = int(df_unseen["is_mismatch"].sum())
-    agreement = (df_unseen["sentiment"] == df_unseen["label_sentiment"]).sum() / total_u * 100
-
-    render_html(f"""
-    <div class="kpi-grid-4">
-        <div style="background:{BG_SOFT_FILL};border-radius:12px;padding:14px 16px;">
-            <div style="font-size:10px;color:{TEXT_MUTED};font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Evaluated sample</div>
-            <div class="font-serif-num" style="font-size:25px;font-weight:500;color:{TEXT_PRIMARY};margin:3px 0 2px;">{total_u:,}</div>
-            <div style="font-size:11px;color:{TEXT_CAPTION};">Held-out test records</div>
-        </div>
-        <div style="background:{BG_SOFT_FILL};border-radius:12px;padding:14px 16px;">
-            <div style="font-size:10px;color:{TEXT_MUTED};font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Star agreement</div>
-            <div class="font-serif-num" style="font-size:25px;font-weight:500;color:{TEXT_PRIMARY};margin:3px 0 2px;">{agreement:.1f}%</div>
-            <div style="font-size:11px;color:{TEXT_CAPTION};">{mism_u:,} rating mismatches</div>
-        </div>
-        <div style="background:{BG_SOFT_FILL};border-radius:12px;padding:14px 16px;">
-            <div style="font-size:10px;color:{SEMANTIC_POS};font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Positive / neutral</div>
-            <div class="font-serif-num" style="font-size:25px;font-weight:500;color:{TEXT_PRIMARY};margin:3px 0 2px;">{pos_u / total_u * 100:.1f}% <span style="font-size:14px;color:{SEMANTIC_NEU};font-weight:600;font-family:'Inter',sans-serif;">· {neu_u / total_u * 100:.1f}%</span></div>
-            <div style="font-size:11px;color:{TEXT_CAPTION};">{pos_u} pos · {neu_u} neu</div>
-        </div>
-        <div style="background:{BG_SOFT_FILL};border-radius:12px;padding:14px 16px;">
-            <div style="font-size:10px;color:{SEMANTIC_NEG};font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Negative rate</div>
-            <div class="font-serif-num" style="font-size:25px;font-weight:500;color:{TEXT_PRIMARY};margin:3px 0 2px;">{neg_u / total_u * 100:.1f}%</div>
-            <div style="font-size:11px;color:{TEXT_CAPTION};">{neg_u:,} flagged complaints</div>
-        </div>
-    </div>
-    """)
-
-    with st.container(border=True, key="chart_card_bz_inspector"):
-        render_chart_card_header(
-            title="True star labels vs. model predictions",
-            subtitle="Distribution alignment across sampled held-out reviews",
-        )
-        gt_counts = df_unseen["label_sentiment"].value_counts()
-        pred_counts = df_unseen["sentiment"].value_counts()
-        classes_order = ["positive", "neutral", "negative"]
-        fig_val = go.Figure(data=[
-            go.Bar(name="True Star Label", x=[c.capitalize() for c in classes_order],
-                   y=[int(gt_counts.get(c, 0)) for c in classes_order], marker_color="#9E978D"),
-            go.Bar(name="Model Prediction", x=[c.capitalize() for c in classes_order],
-                   y=[int(pred_counts.get(c, 0)) for c in classes_order], marker_color=[SEMANTIC_POS, SEMANTIC_NEU, SEMANTIC_NEG]),
-        ])
-        fig_val.update_layout(
-            barmode="group", height=205, margin=dict(l=12, r=12, t=22, b=10),
-            paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1, font=dict(color=TEXT_SECONDARY)),
-            yaxis=dict(showgrid=True, gridcolor=GRID_LINE, tickfont=dict(color=TEXT_MUTED)),
-            xaxis=dict(tickfont=dict(color=TEXT_PRIMARY, size=11)),
-        )
-        st.plotly_chart(fig_val, width="stretch", config={"displayModeBar": False})
-
-    col_f1, col_f2 = st.columns(2, vertical_alignment="bottom")
-    with col_f1:
-        sent_filter = st.selectbox("Filter by prediction", ["All", "positive", "negative", "neutral"], key="unseen_sent_filter_bz")
-    with col_f2:
-        mismatch_filter = st.checkbox("Show mismatch cases only", key="unseen_mismatch_filter_bz")
-
-    df_show = df_unseen.copy()
-    if sent_filter != "All":
-        df_show = df_show[df_show["sentiment"] == sent_filter]
-    if mismatch_filter:
-        df_show = df_show[df_show["is_mismatch"]]
-
-    render_eyebrow_bar(
-        "Held-out inspection feed",
-        f"Displaying {min(30, len(df_show))} of {len(df_show):,} reviews",
-    )
-
-    if df_show.empty:
-        st.info("No held-out reviews match this filter.")
-        return
-
-    insp_rows = []
-    for _, row in df_show.head(30).iterrows():
-        intel = extract_aspects_and_issues(str(row["text"]), sentiment=str(row["sentiment"]), rating=float(row.get("rating", 3.0)))
-        sent = str(row["sentiment"]).upper()
-        badge_col, badge_bg, badge_bdr = sentiment_style(sent)
-        pcol, _, _ = priority_style(intel["priority"])
-        conf = row.get("confidence")
-        conf_str = f"{conf * 100:.1f}%" if pd.notna(conf) and conf is not None else "N/A (LinearSVC)"
-        mismatch_badge = (
-            f'<span style="background:{SEMANTIC_NEU_SOFT};color:{SEMANTIC_NEU};border:1px solid {SEMANTIC_NEU_BORDER};'
-            f'padding:2px 7px;border-radius:4px;font-size:10px;font-weight:600;">Mismatch</span>'
-            if row.get("is_mismatch") else ""
-        )
-        cleaned_insp, insp_trunc = clean_display_snippet(str(row["text"]), max_len=320)
-        safe_txt = html.escape(cleaned_insp)
-        rating_html = f'<span style="color:{SEMANTIC_NEU};font-weight:700;font-size:12px;">{float(row.get("rating", 5)):.1f} ★</span> <span style="color:{TEXT_MUTED};font-size:10.5px;">Conf: {conf_str}</span>'
-        tags_html = (
-            f'<span><b style="color:{TEXT_PRIMARY};">Aspect:</b> {html.escape(intel["primary_aspect"])}</span>'
-            f'<span style="color:{TEXT_CAPTION};">·</span>'
-            f'<span><b style="color:{TEXT_PRIMARY};">Issue:</b> {html.escape(intel["issue"])}</span>'
-            f'<span style="color:{TEXT_CAPTION};">·</span>'
-            f'<span style="color:{pcol};font-weight:600;">● {intel["priority"].capitalize()} priority</span>'
-        )
-        meta_right_html = f'<span style="color:{TEXT_CAPTION};font-family:\'JetBrains Mono\',monospace;">ASIN: {html.escape(str(row.get("product", "N/A")))}</span>'
-        insp_rows.append(
-            editorial_feed_row_html(
-                date_label=str(row.get("date", "Held-out"))[:10],
-                rating_html=rating_html,
-                sentiment_label=sent.capitalize(),
-                badge_color=badge_col,
-                badge_bg=badge_bg,
-                badge_border=badge_bdr,
-                quote_html=f'"{safe_txt}{"…" if insp_trunc else ""}"',
-                tags_html=tags_html,
-                meta_right_html=meta_right_html,
-                extra_badges_html=mismatch_badge,
-            )
-        )
-    render_html(wrap_editorial_feed_sheet("".join(insp_rows)))
-
-
 def render():
     eval_data = load_eval_results()
     if not eval_data:
@@ -425,13 +259,7 @@ def render():
         st.error("No model evaluation metrics found. Please verify backend/models/evaluation_results.json.")
         return
 
-    tab_bench, tab_inspector = st.tabs(["Benchmark metrics", "Holdout inspector"])
-
-    with tab_bench:
-        _render_benchmark_tab(eval_data)
-
-    with tab_inspector:
-        _render_sample_inspector_tab()
+    _render_benchmark_tab(eval_data)
 
 
 if __name__ == "__main__":

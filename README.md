@@ -5,7 +5,7 @@
 [![Streamlit](https://img.shields.io/badge/Streamlit-1.59+-FF4B4B.svg?logo=streamlit&logoColor=white)](https://streamlit.io)
 [![Scikit-Learn](https://img.shields.io/badge/Scikit--Learn-1.7+-F7931E.svg?logo=scikit-learn&logoColor=white)](https://scikit-learn.org)
 [![DistilBERT](https://img.shields.io/badge/DistilBERT-Multilingual-FFD700.svg?logo=huggingface)](https://huggingface.co/lxyuan/distilbert-base-multilingual-cased-sentiments-student)
-[![Tests](https://img.shields.io/badge/Tests-60%20Passed-0B7250.svg)](./pytest.ini)
+[![Tests](https://img.shields.io/badge/Tests-77%20Passed-0B7250.svg)](./pytest.ini)
 
 A modular 3-tier NLP intelligence platform for beauty product sentiment classification, calibrated 3-class probability scoring, aspect-level pain-point extraction, and rating-vs-sentiment mismatch diagnostics. Built with **FastAPI**, **SQLite / SQLAlchemy**, **Scikit-Learn**, **HuggingFace DistilBERT**, **KeyBERT**, and **Streamlit**, trained and evaluated on **85,663** processed **Amazon All Beauty 2023** customer reviews with optional **Google Places API** store review analysis.
 
@@ -20,7 +20,7 @@ mini/
 │   │   ├── main.py                       # FastAPI entrypoint (registers all API routers)
 │   │   ├── schemas.py                    # Pydantic schemas (includes 3-class probabilities)
 │   │   ├── api/
-│   │   │   ├── predict.py                # POST /predict/, POST /predict/batch
+│   │   │   ├── predict.py                # POST /predict/, /predict/compare, /predict/batch
 │   │   │   ├── reviews.py                # GET /reviews/ (filtering & pagination)
 │   │   │   ├── stats.py                  # GET /stats/, /stats/keywords/keybert, /stats/keywords/{sentiment}
 │   │   │   ├── places.py                 # GET /places/search, GET /places/{id}/analyze
@@ -30,7 +30,8 @@ mini/
 │   │   │   ├── features.py               # TF-IDF (unigrams + bigrams, 10,000 features)
 │   │   │   ├── train.py                  # Standard LR, Balanced LR, LinearSVC training pipeline
 │   │   │   ├── evaluate.py               # Held-out evaluation (Macro Recall, Macro F1, Confusion Matrix)
-│   │   │   ├── keywords.py               # Linear token weight attribution & surrogate explainability
+│   │   │   ├── registry.py               # Thread-safe lazy loader for TF-IDF & classifier artifacts
+│   │   │   ├── keywords.py               # 3-class token/phrase weight attribution & explainability
 │   │   │   ├── keybert_extractor.py      # KeyBERT keyphrase extraction (all-MiniLM-L6-v2 + MMR)
 │   │   │   └── distilbert_model.py       # DistilBERT multilingual 3-class transformer pipeline
 │   │   ├── db/
@@ -54,30 +55,36 @@ mini/
 │   ├── migrate_db.py                     # Non-destructive schema migration utility
 │   ├── prepare_dataset.py                # Deterministic corpus sampler & cleaner
 │   ├── requirements.txt                  # Pinned full dependency list
-│   └── tests/                            # 60 automated backend pytest specs
+│   └── tests/                            # 77 automated pytest specs
 │       ├── test_api.py                   # Core FastAPI router & inference tests (14 tests)
 │       ├── test_auth_and_models.py       # JWT auth, password hashing & model list tests (5 tests)
 │       ├── test_phase5_google_places.py  # Places resilience, schema & pulse tests (36 tests)
-│       └── test_preprocessing.py         # Text preprocessing unit tests (5 tests)
+│       ├── test_preprocessing.py         # Text preprocessing unit tests (5 tests)
+│       └── test_ui_logic_fixes.py        # Aspect rules, remediation order & attribution tests (17 tests)
+├── docs/
+│   ├── CSE7102_Mini_Project_Report.docx  # Full CSE7102 technical report & slide specification
+│   ├── PROJECT_SPECIFICATION_AND_REPORT.md
+│   └── assets/                           # Architecture diagrams, benchmark charts & UI screenshots
 ├── frontend/
-│   ├── streamlit_app.py                  # Sidebar navigation shell, CSS design tokens & Plotly template
-│   ├── theme.py                          # Architectural Alabaster & Editorial Cobalt color tokens (WCAG 2.2 AA)
+│   ├── streamlit_app.py                  # Sidebar navigation shell, Warm Stone CSS tokens & Plotly template
+│   ├── theme.py                          # Warm Stone Linen & Editorial Espresso color tokens (WCAG 2.2 AA)
 │   ├── ui_utils.py                       # Safe HTML normalization & shared header components
 │   ├── api_client.py                     # Cached FastAPI HTTP client
 │   ├── data_loader.py                    # Cached CSV dataset, metadata & benchmark loaders
-│   ├── unseen_review_loader.py           # Stratified 20% held-out split sampler & evaluator
+│   ├── unseen_review_loader.py           # Stratified 20% held-out split sampler (Parquet cached)
 │   ├── components/
 │   │   ├── aspect_analyzer.py            # 7-dimension aspect, root-cause issue & action extractor
 │   │   ├── sentiment_pulse.py            # SVG Sentiment Pulse ring & 3-class composition panel
 │   │   ├── vibe_meter.py                 # Semicircular Purchase Confidence Gauge & Aspect Donut
 │   │   ├── mismatch_section.py           # Star rating vs. textual sentiment mismatch diagnostics
-│   │   ├── pain_point_section.py         # Root-cause issue chart & priority remediation cards
+│   │   ├── pain_point_section.py         # Root-cause issue chart & priority remediation ledger
 │   │   ├── review_feed.py                # Sortable/filterable review diagnostics feed
+│   │   ├── sidebar_filters.py            # Shared global corpus & SKU filter rail
 │   │   └── live_places_section.py        # Verified venue sentiment inspection component
 │   └── pages/
 │       ├── 1_overview.py                 # Historical Pulse (default view)
-│       ├── 2_live_prediction.py          # Live Inference (presets, 3-class probabilities, attribution, batch CSV)
-│       ├── 4_model_comparison.py         # Benchmark Zoo (metrics, confusion matrices & held-out inspector)
+│       ├── 2_live_prediction.py          # Live Inference (consensus, 3-class attribution, batch triage)
+│       ├── 4_model_comparison.py         # Benchmark Zoo (metrics, latency & confusion matrices)
 │       ├── 5_product_intelligence.py     # Product Insights (SKU volume filter, ASIN drilldown & comparison)
 │       └── 0_about.py                    # System Overview (architecture, class rationale & telemetry)
 ├── .streamlit/
@@ -96,8 +103,8 @@ mini/
 ## Dataset
 
 - **Source:** Amazon Reviews 2023 — All Beauty category (`All_Beauty.jsonl.gz`, 701,528 raw records sampled deterministically with `random_seed=42`)
-- **Processed Corpus:** **85,663** deduplicated customer reviews
-- **Validation Split:** Stratified 80% train / 20% held-out test split (**16,336 held-out test reviews**)
+- **Processed Corpus:** **85,663** customer reviews (`37,452` beauty SKUs, `90.2%` verified buyers)
+- **Deduplicated ML Pool & Split:** **81,679** unique cleaned reviews → Stratified 80% train (**65,343**) / 20% held-out test (**16,336**, `0%` overlap)
 - **Class Distribution:** **70.6%** Positive (60,474) · **21.21%** Negative (18,167) · **8.2%** Neutral (7,022)
 - **Labeling Rule:** `1.0–2.0 ★` → `negative`, `3.0 ★` → `neutral`, `4.0–5.0 ★` → `positive`
 
@@ -125,7 +132,7 @@ Customer feedback datasets exhibit heavy positive skew (~70.6% positive vs. 8.2%
 | :--- | :--- | :--- |
 | **Historical Pulse** *(Default)* | `frontend/pages/1_overview.py` | Filterable corpus KPIs, Sentiment Pulse ring, Purchase Confidence gauge, Aspect Friction donut, Quarterly Trajectory (`Volume` / `Positive %` / `3-Class Split`), Star Spread, Root-Cause Remediation cards, and Review Feed |
 | **Live Inference** | `frontend/pages/2_live_prediction.py` | Quick preset pills, model selector (Balanced LR, DistilBERT, LinearSVC, Standard LR), calibrated 3-class probabilities bar, TF-IDF word attribution highlights, session history, and batch CSV scoring/export |
-| **Benchmark Zoo** | `frontend/pages/4_model_comparison.py` | Model comparison cards, full benchmark dataframe, latency comparison, Recall % / Raw Counts confusion matrices, and live Sample Inspector on the 20% held-out split |
+| **Benchmark Zoo** | `frontend/pages/4_model_comparison.py` | Model comparison cards, full benchmark dataframe, latency comparison, and Recall % / Raw Counts confusion matrices |
 | **Product Insights** | `frontend/pages/5_product_intelligence.py` | SKU volume filter (`10+`, `50+`, `All SKUs`), complaint/rating sorting, ASIN drilldown, SKU timeline vs. verification split, root-cause remediation table, cross-SKU benchmarking, and CSV audit export |
 | **System Overview** | `frontend/pages/0_about.py` | Production decision metric rationale, 3-tier technical stack, dataset class distribution, held-out benchmark summary, and navigation guide |
 
@@ -173,7 +180,7 @@ Run **`run_project.bat`** from the project root. It initializes SQLite tables (`
 
 ## Testing & Verification
 
-Run the full 60-test backend suite:
+Run the full 77-test automated suite:
 ```bash
 python -m pytest backend/tests -v
 ```
@@ -191,6 +198,7 @@ python verify_final_audit.py
 | Method | Endpoint | Schema | Description |
 | :--- | :--- | :--- | :--- |
 | `POST` | `/predict/` | `ReviewCreate` | Single-review sentiment prediction, calibrated confidence & `class_probabilities` |
+| `POST` | `/predict/compare` | `ComparePredictRequest` | Side-by-side consensus across all classifiers (+ optional DistilBERT) & imbalance-catch check |
 | `POST` | `/predict/batch` | `BatchPredictRequest` | Batch inference over arrays of review texts |
 | `GET` | `/reviews/` | Query Params | Paginated stored reviews with sentiment and product filters |
 | `GET` | `/stats/` | — | Aggregate DB stats, top linear keywords & class distribution |
@@ -210,4 +218,4 @@ python verify_final_audit.py
 ## Configuration & Security
 
 - Copy `.env.example` to `.env` or `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` to supply `GOOGLE_PLACES_API_KEY` for live venue lookup.
-- `.gitignore` excludes `.env`, `secrets.toml`, `app.db`, `backend/data/raw/`, virtual environments, and bytecode caches.
+- `.gitignore` excludes `.env`, `secrets.toml`, `app.db`, `*.parquet`, `backend/data/raw/`, virtual environments, and bytecode caches.
